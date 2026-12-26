@@ -1,5 +1,8 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
+from database import get_db
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from models import Incident as IncidentModel
 
 class Incident(BaseModel):
     title : str
@@ -11,83 +14,98 @@ class IncidentUpdate(BaseModel):
 
 app = FastAPI()
 
-incidents = [
-  {
-    "id": 1,
-    "title": "Wi-Fi not working",
-    "description": "Unable to access the internet."
-  },
-  {
-    "id": 2,
-    "title": "Laptop running slowly",
-    "description": "System takes too long to boot."
-  }
-]
-
 @app.get("/")
 def home():
     return {"message": "Welcome to OpsDesk"}
 
 @app.get("/incidents")
-def get_incidents():
+def get_incidents(db: Session = Depends(get_db)):
+    incidents = db.query(IncidentModel).all()
+    
     return incidents
 
 @app.get("/incidents/{incident_id}")
-def get_incident_by_id(incident_id: int):
-    for data in incidents:
-        if data["id"] == incident_id:
-            return data
-        
-    raise HTTPException(status_code=404, detail="Incident not found")
+def get_incident_by_id(incident_id: int, db: Session = Depends(get_db)):
+    incident = db.query(IncidentModel).filter(IncidentModel.id == incident_id).first()
+    
+    if incident is None:
+         raise HTTPException(status_code=404, detail="Incident not found")
+     
+    return incident
+    
 
 @app.post("/incidents")
-def report_incident(incident: Incident):
-    max_id = 0
+def report_incident(incident: Incident, db: Session = Depends(get_db)):
+    new_data = IncidentModel(
+        title = incident.title,
+        description = incident.description
+    )
     
-    for data in incidents:
-        max_id = max(max_id, data["id"])
-        
-    new_data = {
-        "id": max_id+1,
-        "title": incident.title,
-        "description": incident.description
-    }
-    
-    incidents.append(new_data)
+    db.add(new_data)
+    db.commit()
+    db.refresh(new_data)
 
     return new_data
     
 @app.put("/incidents/{incident_id}")
-def update_incident(incident_id: int, incident: Incident):
-    for data in incidents:
-        if incident_id == data["id"]:
-            data["title"] = incident.title
-            data["description"] = incident.description
-            
-            return data
-        
-    raise HTTPException(status_code=404, detail="Incident not found")
+def update_incident(
+    incident_id: int,
+    incident: Incident,
+    db: Session = Depends(get_db)
+):
+    existing_incident = db.query(IncidentModel).filter(
+        IncidentModel.id == incident_id
+    ).first()
+
+    if existing_incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    existing_incident.title = incident.title
+    existing_incident.description = incident.description
+
+    db.commit()
+    db.refresh(existing_incident)
+
+    return existing_incident
+
 
 @app.delete("/incidents/{incident_id}")
-def delete_incident(incident_id: int):
-    for index, data in enumerate(incidents):
-        if data["id"] == incident_id:
-            del incidents[index]
-            
-            return {"message": "Incident deleted successfully"}
-        
-    raise HTTPException(status_code=404, detail="Incident not found")
+def delete_incident(
+    incident_id: int,
+    db: Session = Depends(get_db)
+):
+    incident = db.query(IncidentModel).filter(
+        IncidentModel.id == incident_id
+    ).first()
+
+    if incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    db.delete(incident)
+    db.commit()
+
+    return {"message": "Incident deleted successfully"}
+
 
 @app.patch("/incidents/{incident_id}")
-def patch_incident(incident_id: int, incident: IncidentUpdate):
+def patch_incident(
+    incident_id: int,
+    incident: IncidentUpdate,
+    db: Session = Depends(get_db)
+):
+    existing_incident = db.query(IncidentModel).filter(
+        IncidentModel.id == incident_id
+    ).first()
 
-    for data in incidents:
-        if data["id"] == incident_id:
+    if existing_incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
 
-            updated_data = incident.model_dump(exclude_unset=True)
+    updated_data = incident.model_dump(exclude_unset=True)
 
-            data.update(updated_data)
+    for key, value in updated_data.items():
+        setattr(existing_incident, key, value)
 
-            return data
+    db.commit()
+    db.refresh(existing_incident)
 
-    raise HTTPException(status_code=404, detail="Incident not found")
+    return existing_incident

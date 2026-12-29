@@ -43,7 +43,7 @@ def get_incidents(
     query = db.query(IncidentModel)
 
     # SEARCH
-    if search:
+    if search and search.strip():
         search_term = f"%{search.strip()}%"
 
         query = query.filter(
@@ -146,8 +146,15 @@ def update_incident(
     existing_incident.description = incident.description
     existing_incident.priority = incident.priority
 
-    db.commit()
-    db.refresh(existing_incident)
+    try:
+        db.commit()
+        db.refresh(existing_incident)
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to update incident"
+        )
 
     return existing_incident
 
@@ -177,8 +184,15 @@ def patch_incident(
     for key, value in updated_data.items():
         setattr(existing_incident, key, value)
 
-    db.commit()
-    db.refresh(existing_incident)
+    try:
+        db.commit()
+        db.refresh(existing_incident)
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to update incident"
+        )
 
     return existing_incident
 
@@ -187,8 +201,15 @@ def patch_incident(
 def delete_incident(db: Session, incident_id: int):
     existing_incident = get_incident(db, incident_id)
 
-    db.delete(existing_incident)
-    db.commit()
+    try:
+        db.delete(existing_incident)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to update incident"
+        )
 
     return {"message": "Incident deleted successfully"}
 

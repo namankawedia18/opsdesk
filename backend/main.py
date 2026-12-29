@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from routers import incidents
+from routers import incidents, users
 
 app = FastAPI(
     title="OpsDesk API",
@@ -8,7 +8,7 @@ app = FastAPI(
 )
 
 app.include_router(incidents.router)
-
+app.include_router(users.router)
 
 @app.get("/")
 def home():

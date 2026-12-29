@@ -41,7 +41,9 @@ class UserCreate(BaseModel):
     email: EmailStr
     role: Literal["EMPLOYEE", "IT_AGENT", "ADMIN"] = "EMPLOYEE"
 
-
+class UserRoleUpdate(BaseModel):
+    role: Literal["EMPLOYEE", "IT_AGENT", "ADMIN"]
+    
 class UserResponse(BaseModel):
     id: int
     firebase_uid: str

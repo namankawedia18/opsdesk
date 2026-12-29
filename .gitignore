@@ -12,6 +12,7 @@ env/
 .env
 .env.test
 .env.*
+!.env.example
 
 # IDE and editor settings
 .vscode/

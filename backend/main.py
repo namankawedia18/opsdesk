@@ -3,20 +3,25 @@ from database import get_db
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 from models import Incident as IncidentModel
-import math
+from typing import Literal
+from sqlalchemy import or_
 
 class Incident(BaseModel):
     title : str
     description : str
+    priority: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] = "MEDIUM"
     
 class IncidentUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1)
     description: str | None = Field(default=None, min_length=1)
+    priority: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] | None = None
     
 class IncidentResponse(BaseModel):
     id: int
     title: str
     description: str
+    status: str
+    priority: str
 
     model_config = ConfigDict(from_attributes=True)
     
@@ -36,16 +41,50 @@ def home():
 
 @app.get("/incidents", response_model=PaginatedIncidentsResponse)
 def get_incidents(
+    status: Literal["OPEN","IN_PROGRESS","WAITING_FOR_USER","RESOLVED","CLOSED"] | None = None,
+    priority: Literal["LOW","MEDIUM","HIGH","CRITICAL"] | None = None,
+    sort_order: Literal["asc", "desc"] = "asc",
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100),
+    search: str | None = Query(default=None, min_length=1, max_length=100),
     db: Session = Depends(get_db)
 ):
-    total = db.query(IncidentModel).count()
+    # Start with the base query
+    query = db.query(IncidentModel)
+    
+    # Search by incident title or description
+    if search:
+        search_term = f"%{search.strip()}%"
 
+        query = query.filter(
+            or_(IncidentModel.title.ilike(search_term),
+                IncidentModel.description.ilike(search_term)
+            )
+        )
+
+    # Filter by status
+    if status:
+        query = query.filter(IncidentModel.status == status)
+
+    # Filter by priority
+    if priority:
+        query = query.filter(IncidentModel.priority == priority)
+
+    # Count filtered records before pagination
+    total = query.count()
+
+    # Sort incidents by ID
+    if sort_order == "asc":
+        query = query.order_by(IncidentModel.id.asc())
+    else:
+        query = query.order_by(IncidentModel.id.desc())
+
+    # Calculate pagination
     offset = (page - 1) * limit
 
-    incidents = (db.query(IncidentModel).offset(offset).limit(limit).all())
+    incidents = (query.offset(offset).limit(limit).all())
 
+    # Calculate total pages
     total_pages = (total + limit - 1) // limit
 
     return {
@@ -71,7 +110,8 @@ def get_incident_by_id(incident_id: int, db: Session = Depends(get_db)):
 def report_incident(incident: Incident, db: Session = Depends(get_db)):
     new_data = IncidentModel(
         title = incident.title,
-        description = incident.description
+        description = incident.description,
+        priority = incident.priority
     )
     
     db.add(new_data)

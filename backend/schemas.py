@@ -58,3 +58,16 @@ class UserResponse(BaseModel):
     
 class IncidentAssignment(BaseModel):
     assigned_to: int = Field(gt=0)
+    
+class CommentCreate(BaseModel):
+    content: str = Field(min_length=1, max_length=5000)
+
+
+class CommentResponse(BaseModel):
+    id: int
+    incident_id: int
+    user_id: int
+    content: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

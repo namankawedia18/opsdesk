@@ -12,7 +12,9 @@ from schemas import (
     IncidentResponse,
     PaginatedIncidentsResponse,
     IncidentAssignment,
-    IncidentStatusUpdate
+    IncidentStatusUpdate,
+    CommentCreate,
+    CommentResponse
 )
 from services.incident_service import (
     get_incident,
@@ -22,7 +24,9 @@ from services.incident_service import (
     patch_incident,
     delete_incident,
     update_incident_status,
-    assign_incident
+    assign_incident,
+    get_comments,
+    add_comment
 )
 
 router = APIRouter(
@@ -129,3 +133,20 @@ def assign_incident_to_agent(
 ):
     return assign_incident(db, incident_id, assignment)
 
+
+@router.post("/{incident_id}/comments", response_model=CommentResponse, status_code=201)
+def create_incident_comment(
+    incident_id: int,
+    user_id: int = Query(..., ge=1),
+    comment: CommentCreate = ...,
+    db: Session = Depends(get_db)
+):
+    return add_comment(db, incident_id, user_id, comment)
+
+
+@router.get("/{incident_id}/comments", response_model=list[CommentResponse])
+def read_incident_comments(
+    incident_id: int,
+    db: Session = Depends(get_db)
+):
+    return get_comments(db, incident_id)

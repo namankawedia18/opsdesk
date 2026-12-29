@@ -56,7 +56,12 @@ class Incident(Base):
         "User",
         foreign_keys=[assigned_to]
     )
-
+    
+    comments = relationship(
+        "IncidentComment",
+        back_populates="incident",
+        cascade="all, delete-orphan"
+    )
 
 class User(Base):
     __tablename__ = "users"
@@ -88,3 +93,33 @@ class User(Base):
         back_populates="creator",
         foreign_keys="Incident.created_by"
     )
+    
+    comments = relationship("IncidentComment")
+
+class IncidentComment(Base):
+    __tablename__ = "incident_comments"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    incident_id = Column(
+        Integer,
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        nullable=False
+    )
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False
+    )
+
+    content = Column(Text, nullable=False)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False
+    )
+
+    incident = relationship("Incident", back_populates="comments")
+    user = relationship("User")

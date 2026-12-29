@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from models import Incident as IncidentModel
-from models import User as UserModel
-from schemas import Incident, IncidentUpdate, IncidentStatusUpdate, IncidentAssignment
+from models import IncidentComment, User as UserModel
+from schemas import Incident, IncidentUpdate, IncidentStatusUpdate, IncidentAssignment, CommentCreate
 
 
 # GET INCIDENT BY ID
@@ -281,3 +281,55 @@ def assign_incident(
         )
 
     return incident
+
+
+def add_comment(
+    db: Session,
+    incident_id: int,
+    user_id: int,
+    comment: CommentCreate
+):
+    incident = get_incident(db, incident_id)
+
+    user = db.query(UserModel).filter(
+        UserModel.id == user_id
+    ).first()
+
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Inactive users cannot comment")
+
+    new_comment = IncidentComment(
+        incident_id=incident.id,
+        user_id=user.id,
+        content=comment.content.strip()
+    )
+
+    if not new_comment.content:
+        raise HTTPException(status_code=422, detail="Comment cannot be empty")
+
+    try:
+        db.add(new_comment)
+        db.commit()
+        db.refresh(new_comment)
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Failed to add comment")
+
+    return new_comment
+
+
+def get_comments(
+    db: Session,
+    incident_id: int
+):
+    get_incident(db, incident_id)
+
+    return (
+        db.query(IncidentComment)
+        .filter(IncidentComment.incident_id == incident_id)
+        .order_by(IncidentComment.created_at.asc())
+        .all()
+    )

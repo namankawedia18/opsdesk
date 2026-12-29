@@ -1,0 +1,29 @@
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
+from fastapi import Query
+
+class Incident(BaseModel):
+    title : str
+    description : str
+    priority: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] = "MEDIUM"
+    
+class IncidentUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1)
+    description: str | None = Field(default=None, min_length=1)
+    priority: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] | None = None
+    
+class IncidentResponse(BaseModel):
+    id: int
+    title: str
+    description: str
+    status: str
+    priority: str
+
+    model_config = ConfigDict(from_attributes=True)
+    
+class PaginatedIncidentsResponse(BaseModel):
+    items: list[IncidentResponse]
+    total: int
+    page: int = Query(1, ge=1)
+    limit: int = Query(10, ge=1, le=100)
+    total_pages: int

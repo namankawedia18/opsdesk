@@ -1,0 +1,164 @@
+from typing import Literal
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+from sqlalchemy import or_
+
+from models import Incident as IncidentModel
+from schemas import Incident, IncidentUpdate
+
+
+# GET INCIDENT BY ID
+def get_incident(db: Session, incident_id: int):
+    incident = (
+        db.query(IncidentModel)
+        .filter(IncidentModel.id == incident_id)
+        .first()
+    )
+
+    if incident is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Incident not found"
+        )
+
+    return incident
+
+
+# GET ALL INCIDENTS
+def get_incidents(
+    db: Session,
+    status: Literal[
+        "OPEN", "IN_PROGRESS", "WAITING_FOR_USER", "RESOLVED", "CLOSED"
+    ] | None,
+    priority: Literal[
+        "LOW", "MEDIUM", "HIGH", "CRITICAL"
+    ] | None,
+    sort_order: Literal["asc", "desc"],
+    page: int,
+    limit: int,
+    search: str | None
+):
+    query = db.query(IncidentModel)
+
+    # SEARCH
+    if search:
+        search_term = f"%{search.strip()}%"
+
+        query = query.filter(
+            or_(
+                IncidentModel.title.ilike(search_term),
+                IncidentModel.description.ilike(search_term)
+            )
+        )
+
+    # FILTER BY STATUS
+    if status:
+        query = query.filter(IncidentModel.status == status)
+
+    # FILTER BY PRIORITY
+    if priority:
+        query = query.filter(IncidentModel.priority == priority)
+
+    # COUNT BEFORE PAGINATION
+    total = query.count()
+
+    # SORT
+    if sort_order == "asc":
+        query = query.order_by(IncidentModel.id.asc())
+    else:
+        query = query.order_by(IncidentModel.id.desc())
+
+    # PAGINATION
+    offset = (page - 1) * limit
+
+    incidents = (
+        query
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    total_pages = (total + limit - 1) // limit
+
+    return {
+        "items": incidents,
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "total_pages": total_pages
+    }
+
+
+# CREATE INCIDENT
+def create_incident(db: Session, incident: Incident):
+    new_incident = IncidentModel(
+        title=incident.title,
+        description=incident.description,
+        priority=incident.priority
+    )
+
+    db.add(new_incident)
+    db.commit()
+    db.refresh(new_incident)
+
+    return new_incident
+
+
+# UPDATE INCIDENT - PUT
+def update_incident(
+    db: Session,
+    incident_id: int,
+    incident: Incident
+):
+    existing_incident = get_incident(db, incident_id)
+
+    existing_incident.title = incident.title
+    existing_incident.description = incident.description
+    existing_incident.priority = incident.priority
+
+    db.commit()
+    db.refresh(existing_incident)
+
+    return existing_incident
+
+
+# PARTIALLY UPDATE INCIDENT - PATCH
+def patch_incident(
+    db: Session,
+    incident_id: int,
+    incident: IncidentUpdate
+):
+    existing_incident = get_incident(db, incident_id)
+
+    updated_data = incident.model_dump(exclude_unset=True)
+
+    if not updated_data:
+        raise HTTPException(
+            status_code=400,
+            detail="At least one field must be provided"
+        )
+
+    if any(value is None for value in updated_data.values()):
+        raise HTTPException(
+            status_code=422,
+            detail="Fields cannot be null"
+        )
+
+    for key, value in updated_data.items():
+        setattr(existing_incident, key, value)
+
+    db.commit()
+    db.refresh(existing_incident)
+
+    return existing_incident
+
+
+# DELETE INCIDENT
+def delete_incident(db: Session, incident_id: int):
+    existing_incident = get_incident(db, incident_id)
+
+    db.delete(existing_incident)
+    db.commit()
+
+    return {"message": "Incident deleted successfully"}

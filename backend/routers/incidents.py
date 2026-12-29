@@ -1,0 +1,105 @@
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+from sqlalchemy import or_
+
+from database import get_db
+from models import Incident as IncidentModel
+from schemas import (
+    Incident,
+    IncidentUpdate,
+    IncidentResponse,
+    PaginatedIncidentsResponse
+)
+from services.incident_service import (
+    get_incident,
+    get_incidents,
+    create_incident,
+    update_incident,
+    patch_incident,
+    delete_incident
+)
+
+router = APIRouter(
+    prefix="/incidents",
+    tags=["Incidents"]
+)
+
+
+# CREATE INCIDENT
+@router.post("/", response_model=IncidentResponse, status_code=201)
+def report_incident(
+    incident: Incident,
+    db: Session = Depends(get_db)
+):
+    return create_incident(db, incident)
+
+
+# GET ALL INCIDENTS
+@router.get("/", response_model=PaginatedIncidentsResponse)
+def list_incidents(
+    status: Literal[
+        "OPEN", "IN_PROGRESS", "WAITING_FOR_USER", "RESOLVED", "CLOSED"
+    ] | None = None,
+
+    priority: Literal[
+        "LOW", "MEDIUM", "HIGH", "CRITICAL"
+    ] | None = None,
+
+    sort_order: Literal["asc", "desc"] = "asc",
+
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=100),
+
+    search: str | None = Query(default=None, min_length=1, max_length=100),
+
+    db: Session = Depends(get_db)
+):
+    return get_incidents(
+        db=db,
+        status=status,
+        priority=priority,
+        sort_order=sort_order,
+        page=page,
+        limit=limit,
+        search=search
+    )
+
+
+# GET INCIDENT BY ID
+@router.get("/{incident_id}", response_model=IncidentResponse)
+def get_incident_by_id(
+    incident_id: int,
+    db: Session = Depends(get_db)
+):
+    return get_incident(db, incident_id)
+
+
+# UPDATE INCIDENT - PUT
+@router.put("/{incident_id}", response_model=IncidentResponse)
+def update_incident_by_id(
+    incident_id: int,
+    incident: Incident,
+    db: Session = Depends(get_db)
+):
+    return update_incident(db, incident_id, incident)
+
+
+# PARTIALLY UPDATE INCIDENT - PATCH
+@router.patch("/{incident_id}", response_model=IncidentResponse)
+def patch_incident_by_id(
+    incident_id: int,
+    incident: IncidentUpdate,
+    db: Session = Depends(get_db)
+):
+    return patch_incident(db, incident_id, incident)
+
+
+# DELETE INCIDENT
+@router.delete("/{incident_id}")
+def delete_incident_by_id(
+    incident_id: int,
+    db: Session = Depends(get_db)
+):
+    return delete_incident(db, incident_id)

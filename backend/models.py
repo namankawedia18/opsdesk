@@ -94,7 +94,7 @@ class User(Base):
         foreign_keys="Incident.created_by"
     )
     
-    comments = relationship("IncidentComment")
+    comments = relationship("IncidentComment", back_populates="user")
 
 class IncidentComment(Base):
     __tablename__ = "incident_comments"
@@ -122,4 +122,7 @@ class IncidentComment(Base):
     )
 
     incident = relationship("Incident", back_populates="comments")
-    user = relationship("User")
+    user = relationship(
+        "User",
+        back_populates="comments"
+    )

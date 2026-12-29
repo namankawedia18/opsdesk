@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Query
 from database import get_db
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -20,7 +20,13 @@ class IncidentResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
     
-
+class PaginatedIncidentsResponse(BaseModel):
+    items: list[IncidentResponse]
+    total: int
+    page: int = Query(1, ge=1)
+    limit: int = Query(10, ge=1, le=100)
+    total_pages: int
+    
 app = FastAPI()
 
 @app.get("/")
@@ -28,11 +34,27 @@ def home():
     return {"message": "Welcome to OpsDesk"}
 
 
-@app.get("/incidents", response_model=list[IncidentResponse])
-def get_incidents(db: Session = Depends(get_db)):
-    incidents = db.query(IncidentModel).all()
-    
-    return incidents
+@app.get("/incidents", response_model=PaginatedIncidentsResponse)
+def get_incidents(
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=100),
+    db: Session = Depends(get_db)
+):
+    total = db.query(IncidentModel).count()
+
+    offset = (page - 1) * limit
+
+    incidents = (db.query(IncidentModel).offset(offset).limit(limit).all())
+
+    total_pages = (total + limit - 1) // limit
+
+    return {
+        "items": incidents,
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "total_pages": total_pages
+    }
 
 
 @app.get("/incidents/{incident_id}", response_model=IncidentResponse)

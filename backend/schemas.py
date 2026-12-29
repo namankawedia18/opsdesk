@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 from fastapi import Query
+from datetime import datetime
 
 class Incident(BaseModel):
     title : str
@@ -18,6 +19,8 @@ class IncidentResponse(BaseModel):
     description: str
     status: str
     priority: str
+    created_at: datetime
+    updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
     

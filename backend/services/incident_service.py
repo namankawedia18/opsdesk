@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from models import Incident as IncidentModel
+from models import User as UserModel
 from schemas import Incident, IncidentUpdate, IncidentStatusUpdate
 
 
@@ -91,19 +92,47 @@ def get_incidents(
 
 
 # CREATE INCIDENT
-def create_incident(db: Session, incident: Incident):
+def create_incident(
+    db: Session,
+    incident: Incident,
+    created_by: int
+):
+    user = db.query(UserModel).filter(
+        UserModel.id == created_by
+    ).first()
+
+    if user is None:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=403,
+            detail="Inactive users cannot create incidents"
+        )
+
     new_incident = IncidentModel(
         title=incident.title,
         description=incident.description,
-        priority=incident.priority
+        priority=incident.priority,
+        created_by=created_by
     )
 
-    db.add(new_incident)
-    db.commit()
-    db.refresh(new_incident)
+    try:
+        db.add(new_incident)
+        db.commit()
+        db.refresh(new_incident)
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to create incident"
+        )
 
     return new_incident
-
 
 # UPDATE INCIDENT - PUT
 def update_incident(

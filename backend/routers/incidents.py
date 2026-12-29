@@ -33,9 +33,10 @@ router = APIRouter(
 @router.post("/", response_model=IncidentResponse, status_code=201)
 def report_incident(
     incident: Incident,
+    created_by: int = Query(..., ge=1),
     db: Session = Depends(get_db)
 ):
-    return create_incident(db, incident)
+    return create_incident(db, incident, created_by)
 
 
 # GET ALL INCIDENTS

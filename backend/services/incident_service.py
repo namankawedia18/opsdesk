@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from models import Incident as IncidentModel
-from schemas import Incident, IncidentUpdate
+from schemas import Incident, IncidentUpdate, IncidentStatusUpdate
 
 
 # GET INCIDENT BY ID
@@ -162,3 +162,46 @@ def delete_incident(db: Session, incident_id: int):
     db.commit()
 
     return {"message": "Incident deleted successfully"}
+
+# Allowed incident status transitions
+STATUS_TRANSITIONS = {
+    "OPEN": ["IN_PROGRESS", "CLOSED"],
+    "IN_PROGRESS": ["WAITING_FOR_USER", "RESOLVED"],
+    "WAITING_FOR_USER": ["IN_PROGRESS", "RESOLVED"],
+    "RESOLVED": ["CLOSED", "OPEN"],
+    "CLOSED": ["OPEN"]
+}
+
+
+def update_incident_status(
+    db: Session,
+    incident_id: int,
+    status_data: IncidentStatusUpdate
+):
+    existing_incident = get_incident(db, incident_id)
+
+    current_status = existing_incident.status
+    new_status = status_data.status
+
+    # Validate status transition
+    allowed_statuses = STATUS_TRANSITIONS[current_status]
+
+    if new_status not in allowed_statuses:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot change incident status from {current_status} to {new_status}"
+        )
+
+    existing_incident.status = new_status
+
+    try:
+        db.commit()
+        db.refresh(existing_incident)
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to update incident status"
+        )
+
+    return existing_incident

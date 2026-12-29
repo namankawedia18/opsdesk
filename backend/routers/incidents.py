@@ -10,7 +10,8 @@ from schemas import (
     Incident,
     IncidentUpdate,
     IncidentResponse,
-    PaginatedIncidentsResponse
+    PaginatedIncidentsResponse,
+    IncidentStatusUpdate
 )
 from services.incident_service import (
     get_incident,
@@ -18,7 +19,8 @@ from services.incident_service import (
     create_incident,
     update_incident,
     patch_incident,
-    delete_incident
+    delete_incident,
+    update_incident_status
 )
 
 router = APIRouter(
@@ -103,3 +105,15 @@ def delete_incident_by_id(
     db: Session = Depends(get_db)
 ):
     return delete_incident(db, incident_id)
+
+@router.patch("/{incident_id}/status", response_model=IncidentResponse)
+def change_incident_status(
+    incident_id: int,
+    status_data: IncidentStatusUpdate,
+    db: Session = Depends(get_db)
+):
+    return update_incident_status(
+        db,
+        incident_id,
+        status_data
+    )

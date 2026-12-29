@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, EmailStr
 from typing import Literal
 from fastapi import Query
 from datetime import datetime
@@ -21,6 +21,7 @@ class IncidentResponse(BaseModel):
     priority: str
     created_at: datetime
     updated_at: datetime
+    created_by: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
     
@@ -33,3 +34,21 @@ class PaginatedIncidentsResponse(BaseModel):
     
 class IncidentStatusUpdate(BaseModel):
     status: Literal["OPEN", "IN_PROGRESS", "WAITING_FOR_USER", "RESOLVED", "CLOSED"]
+    
+class UserCreate(BaseModel):
+    firebase_uid: str
+    full_name: str
+    email: EmailStr
+    role: Literal["EMPLOYEE", "IT_AGENT", "ADMIN"] = "EMPLOYEE"
+
+
+class UserResponse(BaseModel):
+    id: int
+    firebase_uid: str
+    full_name: str
+    email: EmailStr
+    role: Literal["EMPLOYEE", "IT_AGENT", "ADMIN"]
+    is_active: bool
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

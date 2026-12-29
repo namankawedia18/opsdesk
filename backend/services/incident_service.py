@@ -6,7 +6,7 @@ from sqlalchemy import or_
 
 from models import Incident as IncidentModel
 from models import User as UserModel
-from schemas import Incident, IncidentUpdate, IncidentStatusUpdate
+from schemas import Incident, IncidentUpdate, IncidentStatusUpdate, IncidentAssignment
 
 
 # GET INCIDENT BY ID
@@ -234,3 +234,50 @@ def update_incident_status(
         )
 
     return existing_incident
+
+
+def assign_incident(
+    db: Session,
+    incident_id: int,
+    assignment: IncidentAssignment
+):
+    # Check whether the incident exists
+    incident = get_incident(db, incident_id)
+
+    # Find the assigned user
+    agent = db.query(UserModel).filter(
+        UserModel.id == assignment.assigned_to
+    ).first()
+
+    if agent is None:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+
+    # Check whether the user is an active IT agent
+    if not agent.is_active:
+        raise HTTPException(
+            status_code=403,
+            detail="Cannot assign incidents to inactive users"
+        )
+
+    if agent.role != "IT_AGENT":
+        raise HTTPException(
+            status_code=400,
+            detail="Incidents can only be assigned to IT agents"
+        )
+
+    incident.assigned_to = agent.id
+
+    try:
+        db.commit()
+        db.refresh(incident)
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to assign incident"
+        )
+
+    return incident

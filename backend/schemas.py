@@ -22,6 +22,7 @@ class IncidentResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     created_by: int | None = None
+    assigned_to: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
     
@@ -54,3 +55,6 @@ class UserResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+    
+class IncidentAssignment(BaseModel):
+    assigned_to: int = Field(gt=0)

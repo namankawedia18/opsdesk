@@ -1,7 +1,13 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, ForeignKey, CheckConstraint
-from database import Base
-from sqlalchemy.sql import func
+
+from sqlalchemy import (
+    Column, Integer, String, Text, DateTime,
+    Boolean, ForeignKey, CheckConstraint
+)
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
+
+from database import Base
+
 
 class Incident(Base):
     __tablename__ = "incidents"
@@ -9,8 +15,10 @@ class Incident(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(255), nullable=False)
     description = Column(Text, nullable=False)
+
     status = Column(String(30), nullable=False, default="OPEN")
     priority = Column(String(30), nullable=False, default="MEDIUM")
+
     created_at = Column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -23,15 +31,33 @@ class Incident(Base):
         onupdate=func.now(),
         nullable=False
     )
-    
+
+    # User who created the incident
     created_by = Column(
         Integer,
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True
     )
 
-    creator = relationship("User", back_populates="incidents")
-    
+    creator = relationship(
+        "User",
+        back_populates="incidents",
+        foreign_keys=[created_by]
+    )
+
+    # IT agent assigned to the incident
+    assigned_to = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True
+    )
+
+    assignee = relationship(
+        "User",
+        foreign_keys=[assigned_to]
+    )
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -57,4 +83,8 @@ class User(Base):
         nullable=False
     )
 
-    incidents = relationship("Incident", back_populates="creator")
+    incidents = relationship(
+        "Incident",
+        back_populates="creator",
+        foreign_keys="Incident.created_by"
+    )

@@ -11,6 +11,7 @@ from schemas import (
     IncidentUpdate,
     IncidentResponse,
     PaginatedIncidentsResponse,
+    IncidentAssignment,
     IncidentStatusUpdate
 )
 from services.incident_service import (
@@ -20,7 +21,8 @@ from services.incident_service import (
     update_incident,
     patch_incident,
     delete_incident,
-    update_incident_status
+    update_incident_status,
+    assign_incident
 )
 
 router = APIRouter(
@@ -118,3 +120,12 @@ def change_incident_status(
         incident_id,
         status_data
     )
+
+@router.patch("/{incident_id}/assign", response_model=IncidentResponse)
+def assign_incident_to_agent(
+    incident_id: int,
+    assignment: IncidentAssignment,
+    db: Session = Depends(get_db)
+):
+    return assign_incident(db, incident_id, assignment)
+

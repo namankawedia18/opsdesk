@@ -1150,3 +1150,124 @@
   font-size: 0.875rem;
   color: var(--ops-slate-500);
 }
+
+/* Comments section */
+.dash-comments-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.dash-comments-header .dash-details-section-label {
+  margin: 0;
+}
+
+.dash-comments-count {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ops-slate-500);
+}
+
+.dash-comments-restricted,
+.dash-comments-empty {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ops-slate-500);
+}
+
+.dash-comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-comment-item {
+  padding: 14px 16px;
+  background-color: var(--ops-surface);
+  border: 1px solid var(--ops-slate-200);
+  border-radius: var(--ops-radius-md);
+}
+
+.dash-comment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.dash-comment-author-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dash-comment-author {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ops-slate-900);
+}
+
+.dash-comment-you {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--ops-blue-700);
+  background-color: var(--ops-blue-50);
+  border: 1px solid var(--ops-blue-100);
+}
+
+.dash-comment-time {
+  font-size: 0.75rem;
+  color: var(--ops-slate-500);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-comment-content {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--ops-slate-700);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.dash-comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ops-slate-200);
+}
+
+.dash-comment-form .auth-banner {
+  margin-bottom: 0;
+}
+
+.dash-comment-textarea {
+  min-height: 92px;
+}
+
+.dash-comment-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 480px) {
+  .dash-comment-actions {
+    justify-content: stretch;
+  }
+
+  .dash-comment-actions .auth-btn {
+    width: 100%;
+  }
+}

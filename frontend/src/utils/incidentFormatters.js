@@ -130,6 +130,26 @@ export function canAssignIncident(user) {
   return Boolean(user && user.is_active !== false && user.role === 'ADMIN');
 }
 
+export function canAccessIncidentComments(user, incident) {
+  if (!user || !incident || user.is_active === false) {
+    return false;
+  }
+
+  if (user.role === 'ADMIN') {
+    return true;
+  }
+
+  if (user.role === 'EMPLOYEE') {
+    return incident.created_by === user.id;
+  }
+
+  if (user.role === 'IT_AGENT') {
+    return incident.assigned_to === user.id;
+  }
+
+  return false;
+}
+
 export function canUpdateIncidentStatus(user, incident) {
   if (!user || !incident || user.is_active === false) {
     return false;

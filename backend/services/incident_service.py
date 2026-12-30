@@ -2,7 +2,7 @@
 from typing import Literal
 
 from fastapi import HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_
 
 from models import Incident as IncidentModel
@@ -70,13 +70,13 @@ def check_incident_permission(
     # IT AGENT
     elif role == "IT_AGENT":
 
-        # Agents can view and comment on all incidents
-        if action in ("view", "comment"):
+        # Agents can view all incidents
+        if action == "view":
             return incident
 
-        # Agents can update status/details only when assigned
+        # Agents can update, change status, and view/add comments only when assigned
         if (
-            action in ("update", "status")
+            action in ("update", "status", "comment")
             and incident.assigned_to == current_user.id
         ):
             return incident
@@ -474,14 +474,18 @@ def get_comments(
     current_user: UserModel
 ):
     incident = check_incident_permission(
-        db, incident_id, current_user, "view"
+        db, incident_id, current_user, "comment"
     )
 
     return (
         db.query(IncidentComment)
+        .options(joinedload(IncidentComment.user))
         .filter(
             IncidentComment.incident_id == incident.id
         )
-        .order_by(IncidentComment.created_at.asc())
+        .order_by(
+            IncidentComment.created_at.asc(),
+            IncidentComment.id.asc()
+        )
         .all()
     )

@@ -109,6 +109,23 @@ export function validateCreateIncidentForm(values) {
   };
 }
 
+export function validateCommentContent(value) {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return 'Comment cannot be empty.';
+  }
+  if (trimmed.length > 5000) {
+    return 'Comment must be 5000 characters or fewer.';
+  }
+  return '';
+}
+
+export function validateCommentForm(values) {
+  return {
+    content: validateCommentContent(values.content),
+  };
+}
+
 export function hasValidationErrors(errors) {
   return Object.values(errors).some(Boolean);
 }

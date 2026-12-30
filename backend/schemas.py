@@ -67,6 +67,7 @@ class CommentResponse(BaseModel):
     id: int
     incident_id: int
     user_id: int
+    author_name: str | None = None
     content: str
     created_at: datetime
 

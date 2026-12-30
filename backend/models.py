@@ -126,3 +126,7 @@ class IncidentComment(Base):
         "User",
         back_populates="comments"
     )
+
+    @property
+    def author_name(self) -> str | None:
+        return self.user.full_name if self.user else None

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { DashboardHeader } from '../../components/dashboard/DashboardHeader.jsx';
 import { EditIncidentModal } from '../../components/dashboard/EditIncidentModal.jsx';
 import { IncidentAssignmentSection } from '../../components/dashboard/IncidentAssignmentSection.jsx';
+import { IncidentCommentsSection } from '../../components/dashboard/IncidentCommentsSection.jsx';
 import { IncidentStatusSection } from '../../components/dashboard/IncidentStatusSection.jsx';
 import {
   IncidentPriorityBadge,
@@ -367,6 +368,12 @@ export function IncidentDetailsPage() {
                   onStatusUpdated={handleStatusUpdated}
                 />
               ) : null}
+
+              <IncidentCommentsSection
+                key={currentIncident.id}
+                incident={currentIncident}
+                currentUser={backendUser}
+              />
             </div>
           ) : null}
         </section>

@@ -4,6 +4,10 @@ export function listIncidents(params, options = {}) {
   return apiClient.get('/incidents/', { ...options, params });
 }
 
+export function getIncidentStats(options) {
+  return apiClient.get('/incidents/stats', options);
+}
+
 export function getIncidentById(incidentId, options) {
   return apiClient.get(`/incidents/${incidentId}`, options);
 }

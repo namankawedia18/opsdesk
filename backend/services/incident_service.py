@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import or_
+from sqlalchemy import case, func, or_
 
 from models import Incident as IncidentModel
 from models import IncidentComment, User as UserModel
@@ -102,6 +102,50 @@ def get_incident(
     )
 
 
+def _scope_incidents_query(query, current_user: UserModel):
+    # Employees can only see their own incidents
+    if current_user.role == "EMPLOYEE":
+        return query.filter(
+            IncidentModel.created_by == current_user.id
+        )
+    return query
+
+
+def get_incident_stats(db: Session, current_user: UserModel):
+    base_query = _scope_incidents_query(
+        db.query(IncidentModel),
+        current_user
+    )
+
+    row = base_query.with_entities(
+        func.count(IncidentModel.id).label("total"),
+        func.coalesce(
+            func.sum(case((IncidentModel.status == "OPEN", 1), else_=0)),
+            0
+        ).label("open"),
+        func.coalesce(
+            func.sum(case((IncidentModel.status == "IN_PROGRESS", 1), else_=0)),
+            0
+        ).label("in_progress"),
+        func.coalesce(
+            func.sum(case((IncidentModel.status == "RESOLVED", 1), else_=0)),
+            0
+        ).label("resolved"),
+        func.coalesce(
+            func.sum(case((IncidentModel.priority == "CRITICAL", 1), else_=0)),
+            0
+        ).label("critical"),
+    ).one()
+
+    return {
+        "total": int(row.total or 0),
+        "open": int(row.open or 0),
+        "in_progress": int(row.in_progress or 0),
+        "resolved": int(row.resolved or 0),
+        "critical": int(row.critical or 0),
+    }
+
+
 # GET ALL INCIDENTS
 
 def get_incidents(
@@ -118,13 +162,10 @@ def get_incidents(
     search: str | None,
     current_user: UserModel
 ):
-    query = db.query(IncidentModel)
-
-    # Employees can only see their own incidents
-    if current_user.role == "EMPLOYEE":
-        query = query.filter(
-            IncidentModel.created_by == current_user.id
-        )
+    query = _scope_incidents_query(
+        db.query(IncidentModel),
+        current_user
+    )
 
     # SEARCH
     if search and search.strip():

@@ -267,3 +267,137 @@ def test_unassigned_agent_cannot_update_incident(
     )
 
     assert response.status_code == 403
+
+
+def test_incident_stats_empty_returns_zeroes(client):
+    response = client.get("/incidents/stats")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "total": 0,
+        "open": 0,
+        "in_progress": 0,
+        "resolved": 0,
+        "critical": 0
+    }
+
+
+def test_employee_stats_only_include_own_incidents(client, test_user, db):
+    other_employee = User(
+        firebase_uid="stats-other-employee-uid",
+        full_name="Stats Other Employee",
+        email="stats.other@example.com",
+        role="EMPLOYEE",
+        is_active=True
+    )
+    db.add(other_employee)
+    db.commit()
+    db.refresh(other_employee)
+
+    incidents = [
+        IncidentModel(
+            title="Emp Open Critical",
+            description="Own incident 1",
+            status="OPEN",
+            priority="CRITICAL",
+            created_by=test_user.id
+        ),
+        IncidentModel(
+            title="Emp In Progress",
+            description="Own incident 2",
+            status="IN_PROGRESS",
+            priority="HIGH",
+            created_by=test_user.id
+        ),
+        IncidentModel(
+            title="Emp Resolved",
+            description="Own incident 3",
+            status="RESOLVED",
+            priority="LOW",
+            created_by=test_user.id
+        ),
+        IncidentModel(
+            title="Other Open Critical",
+            description="Someone else's incident",
+            status="OPEN",
+            priority="CRITICAL",
+            created_by=other_employee.id
+        ),
+    ]
+    db.add_all(incidents)
+    db.commit()
+
+    response = client.get("/incidents/stats")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "total": 3,
+        "open": 1,
+        "in_progress": 1,
+        "resolved": 1,
+        "critical": 1
+    }
+
+
+def test_agent_and_admin_stats_include_all_incidents(
+    agent_client, admin_client, test_user, db
+):
+    other_employee = User(
+        firebase_uid="stats-third-employee-uid",
+        full_name="Stats Third Employee",
+        email="stats.third@example.com",
+        role="EMPLOYEE",
+        is_active=True
+    )
+    db.add(other_employee)
+    db.commit()
+    db.refresh(other_employee)
+
+    incidents = [
+        IncidentModel(
+            title="Inc 1",
+            description="Desc 1",
+            status="OPEN",
+            priority="CRITICAL",
+            created_by=test_user.id
+        ),
+        IncidentModel(
+            title="Inc 2",
+            description="Desc 2",
+            status="OPEN",
+            priority="MEDIUM",
+            created_by=other_employee.id
+        ),
+        IncidentModel(
+            title="Inc 3",
+            description="Desc 3",
+            status="IN_PROGRESS",
+            priority="CRITICAL",
+            created_by=other_employee.id
+        ),
+        IncidentModel(
+            title="Inc 4",
+            description="Desc 4",
+            status="CLOSED",
+            priority="LOW",
+            created_by=test_user.id
+        ),
+    ]
+    db.add_all(incidents)
+    db.commit()
+
+    expected = {
+        "total": 4,
+        "open": 2,
+        "in_progress": 1,
+        "resolved": 0,
+        "critical": 2
+    }
+
+    agent_res = agent_client.get("/incidents/stats")
+    assert agent_res.status_code == 200
+    assert agent_res.json() == expected
+
+    admin_res = admin_client.get("/incidents/stats")
+    assert admin_res.status_code == 200
+    assert admin_res.json() == expected

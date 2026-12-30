@@ -32,6 +32,14 @@ class PaginatedIncidentsResponse(BaseModel):
     page: int = Query(1, ge=1)
     limit: int = Query(10, ge=1, le=100)
     total_pages: int
+
+
+class IncidentStatsResponse(BaseModel):
+    total: int
+    open: int
+    in_progress: int
+    resolved: int
+    critical: int
     
 class IncidentStatusUpdate(BaseModel):
     status: Literal["OPEN", "IN_PROGRESS", "WAITING_FOR_USER", "RESOLVED", "CLOSED"]

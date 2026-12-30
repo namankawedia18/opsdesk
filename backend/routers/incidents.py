@@ -13,6 +13,7 @@ from schemas import (
     IncidentUpdate,
     IncidentResponse,
     PaginatedIncidentsResponse,
+    IncidentStatsResponse,
     IncidentAssignment,
     IncidentStatusUpdate,
     CommentCreate,
@@ -22,6 +23,7 @@ from schemas import (
 from services.incident_service import (
     get_incident,
     get_incidents,
+    get_incident_stats,
     create_incident,
     update_incident,
     patch_incident,
@@ -97,6 +99,22 @@ def list_incidents(
         page=page,
         limit=limit,
         search=search,
+        current_user=current_user
+    )
+
+
+# GET INCIDENT STATISTICS
+
+@router.get(
+    "/stats",
+    response_model=IncidentStatsResponse
+)
+def read_incident_stats(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    return get_incident_stats(
+        db=db,
         current_user=current_user
     )
 

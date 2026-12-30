@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DashboardHeader } from '../../components/dashboard/DashboardHeader.jsx';
 import { IncidentList } from '../../components/dashboard/IncidentList.jsx';
+import { IncidentStatsSection } from '../../components/dashboard/IncidentStatsSection.jsx';
 import { ReportIncidentModal } from '../../components/dashboard/ReportIncidentModal.jsx';
 import { AlertBanner } from '../../components/ui/AlertBanner.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -13,7 +14,10 @@ import {
 import { useAuth } from '../../hooks/useAuth.js';
 import { useBackendUserSync } from '../../hooks/useBackendUserSync.js';
 import '../../styles/dashboard.css';
-import { listIncidents } from '../../services/incidentService.js';
+import {
+  getIncidentStats,
+  listIncidents,
+} from '../../services/incidentService.js';
 import {
   getRoleMeta,
   INCIDENT_PRIORITY_OPTIONS,
@@ -38,6 +42,17 @@ export function DashboardPage() {
   const [incidentsError, setIncidentsError] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
 
+  const [stats, setStats] = useState({
+    total: 0,
+    open: 0,
+    in_progress: 0,
+    resolved: 0,
+    critical: 0,
+  });
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [statsError, setStatsError] = useState('');
+  const [statsRefreshTick, setStatsRefreshTick] = useState(0);
+
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -57,6 +72,52 @@ export function DashboardPage() {
 
     return () => clearTimeout(timer);
   }, [searchInput]);
+
+  // Fetch complete authorized incident statistics from GET /incidents/stats.
+  useEffect(() => {
+    if (!backendUser) {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    let cancelled = false;
+
+    async function fetchStats() {
+      setStatsLoading(true);
+      setStatsError('');
+
+      try {
+        const data = await getIncidentStats({ signal: controller.signal });
+        if (!cancelled) {
+          setStats({
+            total: typeof data?.total === 'number' ? data.total : 0,
+            open: typeof data?.open === 'number' ? data.open : 0,
+            in_progress:
+              typeof data?.in_progress === 'number' ? data.in_progress : 0,
+            resolved: typeof data?.resolved === 'number' ? data.resolved : 0,
+            critical: typeof data?.critical === 'number' ? data.critical : 0,
+          });
+        }
+      } catch (error) {
+        if (!cancelled && error?.code !== 'REQUEST_ABORTED') {
+          setStatsError(
+            error?.message || 'Unable to load incident statistics.',
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setStatsLoading(false);
+        }
+      }
+    }
+
+    fetchStats();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [backendUser, statsRefreshTick]);
 
   // Fetch incidents from GET /incidents/ once backendUser is available.
   useEffect(() => {
@@ -159,6 +220,15 @@ export function DashboardPage() {
       retryProfileSync();
     } else {
       setRefreshTick((prev) => prev + 1);
+      setStatsRefreshTick((prev) => prev + 1);
+    }
+  }
+
+  function handleRetryStats() {
+    if (profileError || !backendUser) {
+      retryProfileSync();
+    } else {
+      setStatsRefreshTick((prev) => prev + 1);
     }
   }
 
@@ -180,6 +250,7 @@ export function DashboardPage() {
     setSortOrder('desc');
     setPage(1);
     setRefreshTick((prev) => prev + 1);
+    setStatsRefreshTick((prev) => prev + 1);
   }
 
   function handleClearFilters() {
@@ -251,6 +322,15 @@ export function DashboardPage() {
               </div>
             </AlertBanner>
           </div>
+        ) : null}
+
+        {!profileError ? (
+          <IncidentStatsSection
+            stats={stats}
+            loading={profileLoading || statsLoading}
+            error={statsError}
+            onRetry={handleRetryStats}
+          />
         ) : null}
 
         <section className="dash-panel" aria-label="Incident list">

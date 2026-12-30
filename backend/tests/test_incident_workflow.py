@@ -1,8 +1,10 @@
 
-def test_valid_status_transition(client, test_user):
-    create_response = client.post(
+from models import Incident as IncidentModel, User
+
+
+def test_valid_status_transition(agent_client, agent_user, db):
+    create_response = agent_client.post(
         "/incidents/",
-        params={"created_by": test_user.id},
         json={
             "title": "Network issue",
             "description": "Network is unavailable.",
@@ -12,7 +14,14 @@ def test_valid_status_transition(client, test_user):
 
     incident_id = create_response.json()["id"]
 
-    response = client.patch(
+    incident = db.query(IncidentModel).filter(
+        IncidentModel.id == incident_id
+    ).first()
+
+    incident.assigned_to = agent_user.id
+    db.commit()
+
+    response = agent_client.patch(
         f"/incidents/{incident_id}/status",
         json={"status": "IN_PROGRESS"}
     )
@@ -21,10 +30,9 @@ def test_valid_status_transition(client, test_user):
     assert response.json()["status"] == "IN_PROGRESS"
 
 
-def test_invalid_status_transition(client, test_user):
-    create_response = client.post(
+def test_invalid_status_transition(agent_client, agent_user, db):
+    create_response = agent_client.post(
         "/incidents/",
-        params={"created_by": test_user.id},
         json={
             "title": "Email issue",
             "description": "Cannot access email.",
@@ -34,8 +42,14 @@ def test_invalid_status_transition(client, test_user):
 
     incident_id = create_response.json()["id"]
 
-    # OPEN cannot transition directly to RESOLVED
-    response = client.patch(
+    incident = db.query(IncidentModel).filter(
+        IncidentModel.id == incident_id
+    ).first()
+
+    incident.assigned_to = agent_user.id
+    db.commit()
+
+    response = agent_client.patch(
         f"/incidents/{incident_id}/status",
         json={"status": "RESOLVED"}
     )
@@ -43,24 +57,9 @@ def test_invalid_status_transition(client, test_user):
     assert response.status_code == 400
 
 
-def test_assign_incident_to_agent(client, test_user, db):
-    from models import User
-
-    agent = User(
-        firebase_uid="test-agent-uid",
-        full_name="Test IT Agent",
-        email="agent@example.com",
-        role="IT_AGENT",
-        is_active=True
-    )
-
-    db.add(agent)
-    db.commit()
-    db.refresh(agent)
-
-    create_response = client.post(
+def test_assign_incident_to_agent(admin_client, agent_user):
+    create_response = admin_client.post(
         "/incidents/",
-        params={"created_by": test_user.id},
         json={
             "title": "Server issue",
             "description": "Server is unavailable.",
@@ -70,22 +69,18 @@ def test_assign_incident_to_agent(client, test_user, db):
 
     incident_id = create_response.json()["id"]
 
-    response = client.patch(
+    response = admin_client.patch(
         f"/incidents/{incident_id}/assign",
-        json={"assigned_to": agent.id}
+        json={"assigned_to": agent_user.id}
     )
 
     assert response.status_code == 200
-    assert response.json()["assigned_to"] == agent.id
+    assert response.json()["assigned_to"] == agent_user.id
 
 
-from models import User
-
-
-def test_cannot_assign_incident_to_employee(client, test_user, db):
-    create_response = client.post(
+def test_cannot_assign_incident_to_employee(admin_client, test_user):
+    create_response = admin_client.post(
         "/incidents/",
-        params={"created_by": test_user.id},
         json={
             "title": "Network issue",
             "description": "Network is down.",
@@ -95,7 +90,7 @@ def test_cannot_assign_incident_to_employee(client, test_user, db):
 
     incident_id = create_response.json()["id"]
 
-    response = client.patch(
+    response = admin_client.patch(
         f"/incidents/{incident_id}/assign",
         json={"assigned_to": test_user.id}
     )
@@ -103,8 +98,8 @@ def test_cannot_assign_incident_to_employee(client, test_user, db):
     assert response.status_code == 400
 
 
-def test_cannot_assign_to_inactive_agent(client, test_user, db):
-    agent = User(
+def test_cannot_assign_to_inactive_agent(admin_client, db):
+    inactive_agent = User(
         firebase_uid="inactive-agent-uid",
         full_name="Inactive Agent",
         email="inactive@example.com",
@@ -112,13 +107,12 @@ def test_cannot_assign_to_inactive_agent(client, test_user, db):
         is_active=False
     )
 
-    db.add(agent)
+    db.add(inactive_agent)
     db.commit()
-    db.refresh(agent)
+    db.refresh(inactive_agent)
 
-    create_response = client.post(
+    create_response = admin_client.post(
         "/incidents/",
-        params={"created_by": test_user.id},
         json={
             "title": "Server issue",
             "description": "Server is down.",
@@ -128,9 +122,9 @@ def test_cannot_assign_to_inactive_agent(client, test_user, db):
 
     incident_id = create_response.json()["id"]
 
-    response = client.patch(
+    response = admin_client.patch(
         f"/incidents/{incident_id}/assign",
-        json={"assigned_to": agent.id}
+        json={"assigned_to": inactive_agent.id}
     )
 
     assert response.status_code == 403
@@ -139,7 +133,6 @@ def test_cannot_assign_to_inactive_agent(client, test_user, db):
 def test_add_incident_comment(client, test_user):
     create_response = client.post(
         "/incidents/",
-        params={"created_by": test_user.id},
         json={
             "title": "Printer issue",
             "description": "Printer is offline.",
@@ -151,7 +144,6 @@ def test_add_incident_comment(client, test_user):
 
     response = client.post(
         f"/incidents/{incident_id}/comments",
-        params={"user_id": test_user.id},
         json={"content": "I have reported this issue."}
     )
 
@@ -163,7 +155,6 @@ def test_add_incident_comment(client, test_user):
 def test_get_incident_comments(client, test_user):
     create_response = client.post(
         "/incidents/",
-        params={"created_by": test_user.id},
         json={
             "title": "Email issue",
             "description": "Email is not working.",
@@ -175,13 +166,11 @@ def test_get_incident_comments(client, test_user):
 
     client.post(
         f"/incidents/{incident_id}/comments",
-        params={"user_id": test_user.id},
         json={"content": "First comment"}
     )
 
     client.post(
         f"/incidents/{incident_id}/comments",
-        params={"user_id": test_user.id},
         json={"content": "Second comment"}
     )
 
@@ -196,3 +185,80 @@ def test_get_incident_comments(client, test_user):
     assert len(comments) == 2
     assert comments[0]["content"] == "First comment"
     assert comments[1]["content"] == "Second comment"
+    assert all(comment["user_id"] == test_user.id for comment in comments)
+
+
+# AUTHORIZATION TESTS
+
+def test_employee_cannot_assign_incident(client, test_user):
+    create_response = client.post(
+        "/incidents/",
+        json={
+            "title": "Network issue",
+            "description": "Network is down.",
+            "priority": "HIGH"
+        }
+    )
+
+    incident_id = create_response.json()["id"]
+
+    response = client.patch(
+        f"/incidents/{incident_id}/assign",
+        json={"assigned_to": test_user.id}
+    )
+
+    assert response.status_code == 403
+
+
+def test_employee_cannot_delete_incident(client):
+    create_response = client.post(
+        "/incidents/",
+        json={
+            "title": "Printer issue",
+            "description": "Printer is not working.",
+            "priority": "MEDIUM"
+        }
+    )
+
+    incident_id = create_response.json()["id"]
+
+    response = client.delete(f"/incidents/{incident_id}")
+
+    assert response.status_code == 403
+
+
+def test_it_agent_cannot_delete_incident(agent_client, agent_user):
+    create_response = agent_client.post(
+        "/incidents/",
+        json={
+            "title": "Server issue",
+            "description": "Server is down.",
+            "priority": "HIGH"
+        }
+    )
+
+    incident_id = create_response.json()["id"]
+
+    response = agent_client.delete(f"/incidents/{incident_id}")
+
+    assert response.status_code == 403
+
+
+def test_it_agent_cannot_assign_incident(agent_client, test_user):
+    create_response = agent_client.post(
+        "/incidents/",
+        json={
+            "title": "Server issue",
+            "description": "Server is down.",
+            "priority": "HIGH"
+        }
+    )
+
+    incident_id = create_response.json()["id"]
+
+    response = agent_client.patch(
+        f"/incidents/{incident_id}/assign",
+        json={"assigned_to": test_user.id}
+    )
+
+    assert response.status_code == 403

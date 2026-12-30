@@ -90,3 +90,57 @@ def deactivate_user(db: Session, user_id: int):
         )
 
     return user
+
+
+def get_or_create_firebase_user(db: Session, firebase_user: dict):
+    firebase_uid = firebase_user["uid"]
+    email = firebase_user.get("email")
+
+    if not email:
+        raise HTTPException(
+            status_code=400,
+            detail="Firebase account does not have an email address"
+        )
+
+    # Check whether the user already exists
+    existing_user = get_user_by_firebase_uid(db, firebase_uid)
+
+    if existing_user:
+        if not existing_user.is_active:
+            raise HTTPException(
+                status_code=403,
+                detail="Your account has been deactivated"
+            )
+        return existing_user
+
+    # Get name from Firebase; fall back to email prefix
+    full_name = firebase_user.get("name") or email.split("@")[0]
+
+    new_user = UserModel(
+        firebase_uid=firebase_uid,
+        full_name=full_name,
+        email=email,
+        role="EMPLOYEE",
+        is_active=True
+    )
+
+    try:
+        db.add(new_user)
+        db.commit()
+        db.refresh(new_user)
+
+    except IntegrityError:
+        db.rollback()
+
+        # Handle a possible simultaneous profile creation
+        existing_user = get_user_by_firebase_uid(db, firebase_uid)
+
+        if existing_user and existing_user.is_active:
+            return existing_user
+
+        raise HTTPException(
+            status_code=409,
+            detail="Unable to create user profile"
+        )
+
+    return new_user

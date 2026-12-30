@@ -1,3 +1,4 @@
+
 from typing import Literal
 
 from fastapi import HTTPException
@@ -6,11 +7,29 @@ from sqlalchemy import or_
 
 from models import Incident as IncidentModel
 from models import IncidentComment, User as UserModel
-from schemas import Incident, IncidentUpdate, IncidentStatusUpdate, IncidentAssignment, CommentCreate
+
+from schemas import (
+    Incident,
+    IncidentUpdate,
+    IncidentStatusUpdate,
+    IncidentAssignment,
+    CommentCreate
+)
 
 
-# GET INCIDENT BY ID
-def get_incident(db: Session, incident_id: int):
+# INCIDENT ACCESS CONTROL
+
+IncidentAction = Literal[
+    "view",
+    "update",
+    "comment",
+    "status",
+    "delete",
+    "assign"
+]
+
+
+def get_incident_by_id(db: Session, incident_id: int):
     incident = (
         db.query(IncidentModel)
         .filter(IncidentModel.id == incident_id)
@@ -26,7 +45,65 @@ def get_incident(db: Session, incident_id: int):
     return incident
 
 
+def check_incident_permission(
+    db: Session,
+    incident_id: int,
+    current_user: UserModel,
+    action: IncidentAction
+):
+    incident = get_incident_by_id(db, incident_id)
+
+    role = current_user.role
+
+    # ADMIN: unrestricted access
+    if role == "ADMIN":
+        return incident
+
+    # EMPLOYEE: access only to own incidents
+    if role == "EMPLOYEE":
+        if (
+            action in ("view", "update", "comment")
+            and incident.created_by == current_user.id
+        ):
+            return incident
+
+    # IT AGENT
+    elif role == "IT_AGENT":
+
+        # Agents can view and comment on all incidents
+        if action in ("view", "comment"):
+            return incident
+
+        # Agents can update status/details only when assigned
+        if (
+            action in ("update", "status")
+            and incident.assigned_to == current_user.id
+        ):
+            return incident
+
+    raise HTTPException(
+        status_code=403,
+        detail="You do not have permission to perform this action"
+    )
+
+
+# GET INCIDENT BY ID
+
+def get_incident(
+    db: Session,
+    incident_id: int,
+    current_user: UserModel
+):
+    return check_incident_permission(
+        db,
+        incident_id,
+        current_user,
+        "view"
+    )
+
+
 # GET ALL INCIDENTS
+
 def get_incidents(
     db: Session,
     status: Literal[
@@ -38,9 +115,16 @@ def get_incidents(
     sort_order: Literal["asc", "desc"],
     page: int,
     limit: int,
-    search: str | None
+    search: str | None,
+    current_user: UserModel
 ):
     query = db.query(IncidentModel)
+
+    # Employees can only see their own incidents
+    if current_user.role == "EMPLOYEE":
+        query = query.filter(
+            IncidentModel.created_by == current_user.id
+        )
 
     # SEARCH
     if search and search.strip():
@@ -55,11 +139,15 @@ def get_incidents(
 
     # FILTER BY STATUS
     if status:
-        query = query.filter(IncidentModel.status == status)
+        query = query.filter(
+            IncidentModel.status == status
+        )
 
     # FILTER BY PRIORITY
     if priority:
-        query = query.filter(IncidentModel.priority == priority)
+        query = query.filter(
+            IncidentModel.priority == priority
+        )
 
     # COUNT BEFORE PAGINATION
     total = query.count()
@@ -92,6 +180,7 @@ def get_incidents(
 
 
 # CREATE INCIDENT
+
 def create_incident(
     db: Session,
     incident: Incident,
@@ -134,13 +223,18 @@ def create_incident(
 
     return new_incident
 
+
 # UPDATE INCIDENT - PUT
+
 def update_incident(
     db: Session,
     incident_id: int,
-    incident: Incident
+    incident: Incident,
+    current_user: UserModel
 ):
-    existing_incident = get_incident(db, incident_id)
+    existing_incident = check_incident_permission(
+        db, incident_id, current_user, "update"
+    )
 
     existing_incident.title = incident.title
     existing_incident.description = incident.description
@@ -149,6 +243,7 @@ def update_incident(
     try:
         db.commit()
         db.refresh(existing_incident)
+
     except Exception:
         db.rollback()
         raise HTTPException(
@@ -160,12 +255,16 @@ def update_incident(
 
 
 # PARTIALLY UPDATE INCIDENT - PATCH
+
 def patch_incident(
     db: Session,
     incident_id: int,
-    incident: IncidentUpdate
+    incident: IncidentUpdate,
+    current_user: UserModel
 ):
-    existing_incident = get_incident(db, incident_id)
+    existing_incident = check_incident_permission(
+        db, incident_id, current_user, "update"
+    )
 
     updated_data = incident.model_dump(exclude_unset=True)
 
@@ -187,6 +286,7 @@ def patch_incident(
     try:
         db.commit()
         db.refresh(existing_incident)
+
     except Exception:
         db.rollback()
         raise HTTPException(
@@ -198,22 +298,34 @@ def patch_incident(
 
 
 # DELETE INCIDENT
-def delete_incident(db: Session, incident_id: int):
-    existing_incident = get_incident(db, incident_id)
+
+def delete_incident(
+    db: Session,
+    incident_id: int,
+    current_user: UserModel
+):
+    existing_incident = check_incident_permission(
+        db, incident_id, current_user, "delete"
+    )
 
     try:
         db.delete(existing_incident)
         db.commit()
+
     except Exception:
         db.rollback()
         raise HTTPException(
             status_code=500,
-            detail="Failed to update incident"
+            detail="Failed to delete incident"
         )
 
-    return {"message": "Incident deleted successfully"}
+    return {
+        "message": "Incident deleted successfully"
+    }
 
-# Allowed incident status transitions
+
+# INCIDENT STATUS TRANSITIONS
+
 STATUS_TRANSITIONS = {
     "OPEN": ["IN_PROGRESS", "CLOSED"],
     "IN_PROGRESS": ["WAITING_FOR_USER", "RESOLVED"],
@@ -226,20 +338,25 @@ STATUS_TRANSITIONS = {
 def update_incident_status(
     db: Session,
     incident_id: int,
-    status_data: IncidentStatusUpdate
+    status_data: IncidentStatusUpdate,
+    current_user: UserModel
 ):
-    existing_incident = get_incident(db, incident_id)
+    existing_incident = check_incident_permission(
+        db, incident_id, current_user, "status"
+    )
 
     current_status = existing_incident.status
     new_status = status_data.status
 
-    # Validate status transition
     allowed_statuses = STATUS_TRANSITIONS[current_status]
 
     if new_status not in allowed_statuses:
         raise HTTPException(
             status_code=400,
-            detail=f"Cannot change incident status from {current_status} to {new_status}"
+            detail=(
+                f"Cannot change incident status "
+                f"from {current_status} to {new_status}"
+            )
         )
 
     existing_incident.status = new_status
@@ -247,6 +364,7 @@ def update_incident_status(
     try:
         db.commit()
         db.refresh(existing_incident)
+
     except Exception:
         db.rollback()
         raise HTTPException(
@@ -257,15 +375,18 @@ def update_incident_status(
     return existing_incident
 
 
+# ASSIGN INCIDENT
+
 def assign_incident(
     db: Session,
     incident_id: int,
-    assignment: IncidentAssignment
+    assignment: IncidentAssignment,
+    current_user: UserModel
 ):
-    # Check whether the incident exists
-    incident = get_incident(db, incident_id)
+    incident = check_incident_permission(
+        db, incident_id, current_user, "assign"
+    )
 
-    # Find the assigned user
     agent = db.query(UserModel).filter(
         UserModel.id == assignment.assigned_to
     ).first()
@@ -276,7 +397,6 @@ def assign_incident(
             detail="User not found"
         )
 
-    # Check whether the user is an active IT agent
     if not agent.is_active:
         raise HTTPException(
             status_code=403,
@@ -294,6 +414,7 @@ def assign_incident(
     try:
         db.commit()
         db.refresh(incident)
+
     except Exception:
         db.rollback()
         raise HTTPException(
@@ -304,53 +425,63 @@ def assign_incident(
     return incident
 
 
+# ADD COMMENT
+
 def add_comment(
     db: Session,
     incident_id: int,
-    user_id: int,
+    current_user: UserModel,
     comment: CommentCreate
 ):
-    incident = get_incident(db, incident_id)
+    incident = check_incident_permission(
+        db, incident_id, current_user, "comment"
+    )
 
-    user = db.query(UserModel).filter(
-        UserModel.id == user_id
-    ).first()
+    content = comment.content.strip()
 
-    if user is None:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    if not user.is_active:
-        raise HTTPException(status_code=403, detail="Inactive users cannot comment")
+    if not content:
+        raise HTTPException(
+            status_code=422,
+            detail="Comment cannot be empty"
+        )
 
     new_comment = IncidentComment(
         incident_id=incident.id,
-        user_id=user.id,
-        content=comment.content.strip()
+        user_id=current_user.id,
+        content=content
     )
-
-    if not new_comment.content:
-        raise HTTPException(status_code=422, detail="Comment cannot be empty")
 
     try:
         db.add(new_comment)
         db.commit()
         db.refresh(new_comment)
+
     except Exception:
         db.rollback()
-        raise HTTPException(status_code=500, detail="Failed to add comment")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to add comment"
+        )
 
     return new_comment
 
 
+# GET COMMENTS
+
 def get_comments(
     db: Session,
-    incident_id: int
+    incident_id: int,
+    current_user: UserModel
 ):
-    get_incident(db, incident_id)
+    incident = check_incident_permission(
+        db, incident_id, current_user, "view"
+    )
 
     return (
         db.query(IncidentComment)
-        .filter(IncidentComment.incident_id == incident_id)
+        .filter(
+            IncidentComment.incident_id == incident.id
+        )
         .order_by(IncidentComment.created_at.asc())
         .all()
     )

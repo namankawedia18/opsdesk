@@ -1,11 +1,13 @@
+
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
 
 from database import get_db
-from models import Incident as IncidentModel
+from models import User
+from security import get_current_user
+
 from schemas import (
     Incident,
     IncidentUpdate,
@@ -16,6 +18,7 @@ from schemas import (
     CommentCreate,
     CommentResponse
 )
+
 from services.incident_service import (
     get_incident,
     get_incidents,
@@ -29,6 +32,7 @@ from services.incident_service import (
     add_comment
 )
 
+
 router = APIRouter(
     prefix="/incidents",
     tags=["Incidents"]
@@ -36,17 +40,30 @@ router = APIRouter(
 
 
 # CREATE INCIDENT
-@router.post("/", response_model=IncidentResponse, status_code=201)
+
+@router.post(
+    "/",
+    response_model=IncidentResponse,
+    status_code=201
+)
 def report_incident(
     incident: Incident,
-    created_by: int = Query(..., ge=1),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    return create_incident(db, incident, created_by)
+    return create_incident(
+        db,
+        incident,
+        current_user.id
+    )
 
 
 # GET ALL INCIDENTS
-@router.get("/", response_model=PaginatedIncidentsResponse)
+
+@router.get(
+    "/",
+    response_model=PaginatedIncidentsResponse
+)
 def list_incidents(
     status: Literal[
         "OPEN", "IN_PROGRESS", "WAITING_FOR_USER", "RESOLVED", "CLOSED"
@@ -59,11 +76,18 @@ def list_incidents(
     sort_order: Literal["asc", "desc"] = "asc",
 
     page: int = Query(1, ge=1),
+
     limit: int = Query(10, ge=1, le=100),
 
-    search: str | None = Query(default=None, min_length=1, max_length=100),
+    search: str | None = Query(
+        default=None,
+        min_length=1,
+        max_length=100
+    ),
 
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+
+    current_user: User = Depends(get_current_user)
 ):
     return get_incidents(
         db=db,
@@ -72,81 +96,158 @@ def list_incidents(
         sort_order=sort_order,
         page=page,
         limit=limit,
-        search=search
+        search=search,
+        current_user=current_user
     )
 
 
 # GET INCIDENT BY ID
-@router.get("/{incident_id}", response_model=IncidentResponse)
+
+@router.get(
+    "/{incident_id}",
+    response_model=IncidentResponse
+)
 def get_incident_by_id(
     incident_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    return get_incident(db, incident_id)
+    return get_incident(
+        db,
+        incident_id,
+        current_user
+    )
 
 
 # UPDATE INCIDENT - PUT
-@router.put("/{incident_id}", response_model=IncidentResponse)
+
+@router.put(
+    "/{incident_id}",
+    response_model=IncidentResponse
+)
 def update_incident_by_id(
     incident_id: int,
     incident: Incident,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    return update_incident(db, incident_id, incident)
+    return update_incident(
+        db,
+        incident_id,
+        incident,
+        current_user
+    )
 
 
 # PARTIALLY UPDATE INCIDENT - PATCH
-@router.patch("/{incident_id}", response_model=IncidentResponse)
+
+@router.patch(
+    "/{incident_id}",
+    response_model=IncidentResponse
+)
 def patch_incident_by_id(
     incident_id: int,
     incident: IncidentUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    return patch_incident(db, incident_id, incident)
+    return patch_incident(
+        db,
+        incident_id,
+        incident,
+        current_user
+    )
 
 
 # DELETE INCIDENT
+
 @router.delete("/{incident_id}")
 def delete_incident_by_id(
     incident_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    return delete_incident(db, incident_id)
+    return delete_incident(
+        db,
+        incident_id,
+        current_user
+    )
 
-@router.patch("/{incident_id}/status", response_model=IncidentResponse)
+
+# CHANGE INCIDENT STATUS
+
+@router.patch(
+    "/{incident_id}/status",
+    response_model=IncidentResponse
+)
 def change_incident_status(
     incident_id: int,
     status_data: IncidentStatusUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     return update_incident_status(
         db,
         incident_id,
-        status_data
+        status_data,
+        current_user
     )
 
-@router.patch("/{incident_id}/assign", response_model=IncidentResponse)
+
+# ASSIGN INCIDENT
+
+@router.patch(
+    "/{incident_id}/assign",
+    response_model=IncidentResponse
+)
 def assign_incident_to_agent(
     incident_id: int,
     assignment: IncidentAssignment,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    return assign_incident(db, incident_id, assignment)
+    return assign_incident(
+        db,
+        incident_id,
+        assignment,
+        current_user
+    )
 
 
-@router.post("/{incident_id}/comments", response_model=CommentResponse, status_code=201)
+# CREATE INCIDENT COMMENT
+
+@router.post(
+    "/{incident_id}/comments",
+    response_model=CommentResponse,
+    status_code=201
+)
 def create_incident_comment(
     incident_id: int,
-    user_id: int = Query(..., ge=1),
-    comment: CommentCreate = ...,
+    comment: CommentCreate,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    return add_comment(db, incident_id, user_id, comment)
+    return add_comment(
+        db,
+        incident_id,
+        current_user,
+        comment
+    )
 
 
-@router.get("/{incident_id}/comments", response_model=list[CommentResponse])
+# GET INCIDENT COMMENTS
+
+@router.get(
+    "/{incident_id}/comments",
+    response_model=list[CommentResponse]
+)
 def read_incident_comments(
     incident_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    return get_comments(db, incident_id)
+    return get_comments(
+        db,
+        incident_id,
+        current_user
+    )

@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from fastapi.testclient import TestClient
+from security import get_current_user
 
 from models import User
 
@@ -50,18 +51,22 @@ def db():
 
 
 @pytest.fixture
-def client(db):
-    # Override the application's database dependency
+def client(db, test_user):
+    # Override database dependency
     def override_get_db():
         yield db
 
+    # Override authentication dependency
+    def override_get_current_user():
+        return test_user
+
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_user] = override_get_current_user
 
     with TestClient(app) as test_client:
         yield test_client
 
     app.dependency_overrides.clear()
-
 
 @pytest.fixture
 def test_user(db):
@@ -79,3 +84,49 @@ def test_user(db):
     db.refresh(user)
 
     return user
+
+
+@pytest.fixture
+def admin_user(db):
+    user = User(
+        firebase_uid="test-admin-uid",
+        full_name="Test Admin",
+        email="admin@example.com",
+        role="ADMIN",
+        is_active=True
+    )
+
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    return user
+
+
+@pytest.fixture
+def agent_user(db):
+    user = User(
+        firebase_uid="test-agent-uid",
+        full_name="Test IT Agent",
+        email="agent@example.com",
+        role="IT_AGENT",
+        is_active=True
+    )
+
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    return user
+
+
+@pytest.fixture
+def admin_client(client, admin_user):
+    client.app.dependency_overrides[get_current_user] = lambda: admin_user
+    return client
+
+
+@pytest.fixture
+def agent_client(client, agent_user):
+    client.app.dependency_overrides[get_current_user] = lambda: agent_user
+    return client

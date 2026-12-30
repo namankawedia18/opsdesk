@@ -1,31 +1,35 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-
+from models import User
 from database import get_db
 from schemas import UserCreate, UserResponse, UserRoleUpdate
+from security import get_current_firebase_user, require_admin
 from services.user_service import (
     get_user_by_id,
     get_user_by_email,
     create_user,
     update_user_role,
-    deactivate_user
+    deactivate_user,
+    get_or_create_firebase_user
 )
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
 
-@router.post("/", response_model=UserResponse, status_code=201)
-def register_user(
-    user_data: UserCreate,
+@router.post("/me", response_model=UserResponse)
+def register_current_user(
+    firebase_user: dict = Depends(get_current_firebase_user),
     db: Session = Depends(get_db)
 ):
-    return create_user(db, user_data)
+    return get_or_create_firebase_user(db, firebase_user)
+
 
 
 @router.get("/{user_id}", response_model=UserResponse)
 def read_user(
     user_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
 ):
     return get_user_by_id(db, user_id)
 
@@ -33,7 +37,8 @@ def read_user(
 @router.get("/by-email/{email}", response_model=UserResponse)
 def read_user_by_email(
     email: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
 ):
     user = get_user_by_email(db, email)
 
@@ -48,7 +53,8 @@ def read_user_by_email(
 def change_user_role(
     user_id: int,
     role_data: UserRoleUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
 ):
     return update_user_role(db, user_id, role_data.role)
 
@@ -56,6 +62,7 @@ def change_user_role(
 @router.patch("/{user_id}/deactivate", response_model=UserResponse)
 def disable_user(
     user_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
 ):
     return deactivate_user(db, user_id)

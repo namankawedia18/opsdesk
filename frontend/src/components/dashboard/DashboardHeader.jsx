@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
 import { getRoleMeta } from '../../utils/incidentFormatters.js';
 import { LogOutIcon, OpsDeskLogo } from '../ui/Icons.jsx';
 
-export function DashboardHeader({ section = 'Incidents' }) {
+export const DashboardHeader = memo(function DashboardHeader({
+  section = 'Incidents',
+}) {
   const { user, backendUser, signOut } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -99,4 +101,4 @@ export function DashboardHeader({ section = 'Incidents' }) {
       </div>
     </header>
   );
-}
+});

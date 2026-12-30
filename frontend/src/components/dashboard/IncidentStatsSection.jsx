@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { AlertBanner } from '../ui/AlertBanner.jsx';
 import { Button } from '../ui/Button.jsx';
 
@@ -9,7 +10,12 @@ const STAT_CARDS = [
   { key: 'critical', label: 'Critical Priority', tone: 'critical' },
 ];
 
-export function IncidentStatsSection({ stats, loading, error, onRetry }) {
+export const IncidentStatsSection = memo(function IncidentStatsSection({
+  stats,
+  loading,
+  error,
+  onRetry,
+}) {
   if (error) {
     return (
       <section className="dash-stats-error" aria-label="Incident statistics">
@@ -32,16 +38,15 @@ export function IncidentStatsSection({ stats, loading, error, onRetry }) {
       aria-busy={loading}
     >
       {STAT_CARDS.map((card) => (
-        <div
-          key={card.key}
-          className={`dash-stat-card dash-stat-${card.tone}`}
-        >
+        <div key={card.key} className="dash-stat-item">
+          <div className={`dash-stat-circle dash-stat-${card.tone}`}>
+            <span className="dash-stat-value">
+              {loading ? '—' : (stats?.[card.key] ?? 0)}
+            </span>
+          </div>
           <span className="dash-stat-label">{card.label}</span>
-          <span className="dash-stat-value">
-            {loading ? '—' : (stats?.[card.key] ?? 0)}
-          </span>
         </div>
       ))}
     </section>
   );
-}
+});

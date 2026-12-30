@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   formatAssignedAgent,
@@ -8,7 +9,10 @@ import {
   IncidentStatusBadge,
 } from './IncidentStatusBadge.jsx';
 
-export function IncidentList({ incidents }) {
+export const IncidentList = memo(function IncidentList({
+  incidents,
+  isRefreshing = false,
+}) {
   const navigate = useNavigate();
 
   function handleContainerClick(event, incidentId) {
@@ -19,7 +23,7 @@ export function IncidentList({ incidents }) {
   }
 
   return (
-    <>
+    <div className={isRefreshing ? 'dash-list-refreshing' : undefined}>
       <div className="dash-table-wrap">
         <table className="dash-table">
           <thead>
@@ -113,6 +117,6 @@ export function IncidentList({ incidents }) {
           </article>
         ))}
       </div>
-    </>
+    </div>
   );
-}
+});

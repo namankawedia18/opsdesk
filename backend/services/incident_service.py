@@ -190,8 +190,23 @@ def get_incidents(
             IncidentModel.priority == priority
         )
 
-    # COUNT BEFORE PAGINATION
-    total = query.count()
+    # COUNT BEFORE PAGINATION (direct COUNT(id) without subquery wrapper)
+    total = int(
+        query.with_entities(func.count(IncidentModel.id)).scalar() or 0
+    )
+
+    total_pages = (total + limit - 1) // limit
+    offset = (page - 1) * limit
+
+    # Skip item query when no matching rows exist for this page
+    if total == 0 or offset >= total:
+        return {
+            "items": [],
+            "total": total,
+            "page": page,
+            "limit": limit,
+            "total_pages": total_pages
+        }
 
     # SORT
     if sort_order == "asc":
@@ -200,16 +215,12 @@ def get_incidents(
         query = query.order_by(IncidentModel.id.desc())
 
     # PAGINATION
-    offset = (page - 1) * limit
-
     incidents = (
         query
         .offset(offset)
         .limit(limit)
         .all()
     )
-
-    total_pages = (total + limit - 1) // limit
 
     return {
         "items": incidents,

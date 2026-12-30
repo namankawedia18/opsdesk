@@ -1,6 +1,8 @@
 import { auth } from './firebase.js';
 
 let unauthorizedHandler = null;
+let inFlightTokenRefresh = null;
+let inFlightUnauthorized = null;
 
 export class ApiError extends Error {
   constructor(message, { status = 0, code = 'API_ERROR', detail = null, data = null } = {}) {
@@ -106,6 +108,20 @@ async function parseResponseBody(response) {
   return text || null;
 }
 
+async function notifyUnauthorized(details) {
+  if (!unauthorizedHandler) {
+    return;
+  }
+  if (!inFlightUnauthorized) {
+    inFlightUnauthorized = Promise.resolve(unauthorizedHandler(details)).finally(
+      () => {
+        inFlightUnauthorized = null;
+      },
+    );
+  }
+  await inFlightUnauthorized;
+}
+
 async function getBearerToken({ forceRefresh = false } = {}) {
   const currentUser = auth.currentUser;
   if (!currentUser) {
@@ -116,15 +132,22 @@ async function getBearerToken({ forceRefresh = false } = {}) {
   }
 
   try {
-    return await currentUser.getIdToken(forceRefresh);
+    if (!forceRefresh) {
+      return await currentUser.getIdToken(false);
+    }
+
+    if (!inFlightTokenRefresh) {
+      inFlightTokenRefresh = currentUser.getIdToken(true).finally(() => {
+        inFlightTokenRefresh = null;
+      });
+    }
+    return await inFlightTokenRefresh;
   } catch (error) {
     const code = error?.code || 'TOKEN_REFRESH_FAILED';
     const message =
       'Your authentication session has expired. Please sign in again.';
 
-    if (unauthorizedHandler) {
-      await unauthorizedHandler({ status: 401, code, message });
-    }
+    await notifyUnauthorized({ status: 401, code, message });
 
     throw new ApiError(message, { status: 401, code });
   }
@@ -216,8 +239,8 @@ export async function apiRequest(
           ? 'FORBIDDEN'
           : 'HTTP_ERROR';
 
-    if (response.status === 401 && requiresAuth && unauthorizedHandler) {
-      await unauthorizedHandler({ status: 401, code, message });
+    if (response.status === 401 && requiresAuth) {
+      await notifyUnauthorized({ status: 401, code, message });
     }
 
     throw new ApiError(message, {

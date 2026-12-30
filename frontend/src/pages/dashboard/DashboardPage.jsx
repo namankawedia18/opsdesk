@@ -13,11 +13,19 @@ import {
 } from '../../components/ui/Icons.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useBackendUserSync } from '../../hooks/useBackendUserSync.js';
-import '../../styles/dashboard.css';
 import {
   getIncidentStats,
   listIncidents,
 } from '../../services/incidentService.js';
+import '../../styles/dashboard.css';
+import {
+  buildIncidentListCacheKey,
+  getCachedIncidentList,
+  getCachedStats,
+  invalidateDashboardCache,
+  setCachedIncidentList,
+  setCachedStats,
+} from '../../utils/dashboardCache.js';
 import {
   getRoleMeta,
   INCIDENT_PRIORITY_OPTIONS,
@@ -26,29 +34,57 @@ import {
 
 const DEFAULT_LIMIT = 10;
 
+const EMPTY_STATS = {
+  total: 0,
+  open: 0,
+  in_progress: 0,
+  resolved: 0,
+  critical: 0,
+};
+
+const EMPTY_INCIDENTS_PAGE = {
+  items: [],
+  total: 0,
+  page: 1,
+  limit: DEFAULT_LIMIT,
+  total_pages: 0,
+};
+
+function normalizeStats(data) {
+  return {
+    total: typeof data?.total === 'number' ? data.total : 0,
+    open: typeof data?.open === 'number' ? data.open : 0,
+    in_progress: typeof data?.in_progress === 'number' ? data.in_progress : 0,
+    resolved: typeof data?.resolved === 'number' ? data.resolved : 0,
+    critical: typeof data?.critical === 'number' ? data.critical : 0,
+  };
+}
+
+function normalizeIncidentsPage(response, fallbackPage) {
+  return {
+    items: Array.isArray(response?.items) ? response.items : [],
+    total: typeof response?.total === 'number' ? response.total : 0,
+    page: typeof response?.page === 'number' ? response.page : fallbackPage,
+    limit:
+      typeof response?.limit === 'number' ? response.limit : DEFAULT_LIMIT,
+    total_pages:
+      typeof response?.total_pages === 'number' ? response.total_pages : 0,
+  };
+}
+
 export function DashboardPage() {
   const { user, backendUser } = useAuth();
   const { profileLoading, profileError, retryProfileSync } =
     useBackendUserSync();
 
-  const [incidentsData, setIncidentsData] = useState({
-    items: [],
-    total: 0,
-    page: 1,
-    limit: DEFAULT_LIMIT,
-    total_pages: 0,
-  });
+  const [incidentsData, setIncidentsData] = useState(EMPTY_INCIDENTS_PAGE);
+  const [hasLoadedIncidents, setHasLoadedIncidents] = useState(false);
   const [incidentsLoading, setIncidentsLoading] = useState(false);
   const [incidentsError, setIncidentsError] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
 
-  const [stats, setStats] = useState({
-    total: 0,
-    open: 0,
-    in_progress: 0,
-    resolved: 0,
-    critical: 0,
-  });
+  const [stats, setStats] = useState(EMPTY_STATS);
+  const [hasLoadedStats, setHasLoadedStats] = useState(false);
   const [statsLoading, setStatsLoading] = useState(false);
   const [statsError, setStatsError] = useState('');
   const [statsRefreshTick, setStatsRefreshTick] = useState(0);
@@ -63,19 +99,41 @@ export function DashboardPage() {
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [successNotice, setSuccessNotice] = useState('');
 
-  // Debounce search input to avoid excessive backend queries while typing.
+  const currentCacheKey = buildIncidentListCacheKey({
+    page,
+    limit: DEFAULT_LIMIT,
+    sortOrder,
+    status: statusFilter,
+    priority: priorityFilter,
+    search: debouncedSearch,
+  });
+
+  const cachedStats = backendUser ? getCachedStats(backendUser.id) : null;
+  const cachedPage = backendUser
+    ? getCachedIncidentList(backendUser.id, currentCacheKey)
+    : null;
+
+  const activeStats = cachedStats ?? stats;
+  const activeIncidentsData = cachedPage ?? incidentsData;
+
+  // Debounce search input only when the trimmed query actually changes.
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === debouncedSearch) {
+      return undefined;
+    }
+
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
+      setDebouncedSearch(trimmed);
       setPage(1);
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   // Fetch complete authorized incident statistics from GET /incidents/stats.
   useEffect(() => {
-    if (!backendUser) {
+    if (!backendUser || getCachedStats(backendUser.id)) {
       return undefined;
     }
 
@@ -89,14 +147,10 @@ export function DashboardPage() {
       try {
         const data = await getIncidentStats({ signal: controller.signal });
         if (!cancelled) {
-          setStats({
-            total: typeof data?.total === 'number' ? data.total : 0,
-            open: typeof data?.open === 'number' ? data.open : 0,
-            in_progress:
-              typeof data?.in_progress === 'number' ? data.in_progress : 0,
-            resolved: typeof data?.resolved === 'number' ? data.resolved : 0,
-            critical: typeof data?.critical === 'number' ? data.critical : 0,
-          });
+          const normalized = normalizeStats(data);
+          setCachedStats(backendUser.id, normalized);
+          setStats(normalized);
+          setHasLoadedStats(true);
         }
       } catch (error) {
         if (!cancelled && error?.code !== 'REQUEST_ABORTED') {
@@ -121,7 +175,7 @@ export function DashboardPage() {
 
   // Fetch incidents from GET /incidents/ once backendUser is available.
   useEffect(() => {
-    if (!backendUser) {
+    if (!backendUser || getCachedIncidentList(backendUser.id, currentCacheKey)) {
       return undefined;
     }
 
@@ -146,19 +200,10 @@ export function DashboardPage() {
         );
 
         if (!cancelled) {
-          setIncidentsData({
-            items: Array.isArray(response?.items) ? response.items : [],
-            total: typeof response?.total === 'number' ? response.total : 0,
-            page: typeof response?.page === 'number' ? response.page : page,
-            limit:
-              typeof response?.limit === 'number'
-                ? response.limit
-                : DEFAULT_LIMIT,
-            total_pages:
-              typeof response?.total_pages === 'number'
-                ? response.total_pages
-                : 0,
-          });
+          const normalized = normalizeIncidentsPage(response, page);
+          setCachedIncidentList(backendUser.id, currentCacheKey, normalized);
+          setIncidentsData(normalized);
+          setHasLoadedIncidents(true);
         }
       } catch (error) {
         if (!cancelled && error?.code !== 'REQUEST_ABORTED') {
@@ -181,6 +226,7 @@ export function DashboardPage() {
     };
   }, [
     backendUser,
+    currentCacheKey,
     page,
     sortOrder,
     statusFilter,
@@ -197,40 +243,49 @@ export function DashboardPage() {
       return [];
     }
     if (backendUser.role === 'EMPLOYEE') {
-      return incidentsData.items.filter(
+      return activeIncidentsData.items.filter(
         (item) => item.created_by === backendUser.id,
       );
     }
     if (backendUser.role === 'IT_AGENT' || backendUser.role === 'ADMIN') {
-      return incidentsData.items;
+      return activeIncidentsData.items;
     }
     return [];
-  }, [backendUser, incidentsData.items]);
+  }, [backendUser, activeIncidentsData.items]);
 
-  const isLoading = profileLoading || incidentsLoading;
+  const incidentsReady = Boolean(cachedPage) || hasLoadedIncidents;
+  const statsReady = Boolean(cachedStats) || hasLoadedStats;
+
+  const isInitialLoading =
+    profileLoading || (incidentsLoading && !incidentsReady);
+  const isRefreshingIncidents = incidentsLoading && incidentsReady;
+  const isStatsInitialLoading =
+    profileLoading || (statsLoading && !statsReady);
   const activeError = profileError || incidentsError;
   const hasActiveFilters = Boolean(
     debouncedSearch || statusFilter || priorityFilter,
   );
-  const totalPages = Math.max(1, incidentsData.total_pages);
+  const totalPages = Math.max(1, activeIncidentsData.total_pages);
 
   function handleRetry() {
     setSuccessNotice('');
     if (profileError || !backendUser) {
       retryProfileSync();
     } else {
+      invalidateDashboardCache();
       setRefreshTick((prev) => prev + 1);
       setStatsRefreshTick((prev) => prev + 1);
     }
   }
 
-  function handleRetryStats() {
+  const handleRetryStats = useCallback(() => {
     if (profileError || !backendUser) {
       retryProfileSync();
     } else {
+      invalidateDashboardCache();
       setStatsRefreshTick((prev) => prev + 1);
     }
-  }
+  }, [profileError, backendUser, retryProfileSync]);
 
   const handleCloseReportModal = useCallback(() => {
     setIsReportModalOpen(false);
@@ -275,8 +330,8 @@ export function DashboardPage() {
           <div className="dash-head-actions">
             {backendUser && !activeError ? (
               <span className="dash-count-badge">
-                {incidentsData.total}{' '}
-                {incidentsData.total === 1 ? 'incident' : 'incidents'}
+                {activeIncidentsData.total}{' '}
+                {activeIncidentsData.total === 1 ? 'incident' : 'incidents'}
               </span>
             ) : null}
 
@@ -284,10 +339,14 @@ export function DashboardPage() {
               type="button"
               className="dash-refresh-btn"
               onClick={handleRetry}
-              disabled={isLoading}
+              disabled={isInitialLoading || isRefreshingIncidents || statsLoading}
             >
               <RefreshIcon size={15} />
-              <span>Refresh</span>
+              <span>
+                {isRefreshingIncidents || statsLoading
+                  ? 'Refreshing...'
+                  : 'Refresh'}
+              </span>
             </button>
 
             {user ? (
@@ -326,8 +385,8 @@ export function DashboardPage() {
 
         {!profileError ? (
           <IncidentStatsSection
-            stats={stats}
-            loading={profileLoading || statsLoading}
+            stats={activeStats}
+            loading={isStatsInitialLoading}
             error={statsError}
             onRetry={handleRetryStats}
           />
@@ -402,7 +461,7 @@ export function DashboardPage() {
             </select>
           </div>
 
-          {isLoading ? (
+          {isInitialLoading ? (
             <div className="dash-state-box" role="status" aria-live="polite">
               <div className="dash-spinner" aria-hidden="true" />
               <p className="dash-state-title">Loading incidents...</p>
@@ -448,18 +507,21 @@ export function DashboardPage() {
             </div>
           ) : (
             <>
-              <IncidentList incidents={visibleIncidents} />
+              <IncidentList
+                incidents={visibleIncidents}
+                isRefreshing={isRefreshingIncidents}
+              />
 
               <div className="dash-pagination">
                 <span>
-                  Page {incidentsData.page} of {totalPages} ({incidentsData.total}{' '}
-                  total)
+                  Page {activeIncidentsData.page} of {totalPages} (
+                  {activeIncidentsData.total} total)
                 </span>
                 <div className="dash-pagination-actions">
                   <button
                     type="button"
                     className="dash-page-btn"
-                    disabled={page <= 1}
+                    disabled={page <= 1 || isRefreshingIncidents}
                     onClick={() => setPage((prev) => Math.max(1, prev - 1))}
                   >
                     Previous
@@ -467,7 +529,7 @@ export function DashboardPage() {
                   <button
                     type="button"
                     className="dash-page-btn"
-                    disabled={page >= totalPages}
+                    disabled={page >= totalPages || isRefreshingIncidents}
                     onClick={() =>
                       setPage((prev) => Math.min(totalPages, prev + 1))
                     }

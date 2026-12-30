@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { DashboardHeader } from '../../components/dashboard/DashboardHeader.jsx';
 import { IncidentList } from '../../components/dashboard/IncidentList.jsx';
 import { ReportIncidentModal } from '../../components/dashboard/ReportIncidentModal.jsx';
 import { AlertBanner } from '../../components/ui/AlertBanner.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import {
   InboxIcon,
-  LogOutIcon,
-  OpsDeskLogo,
   PlusIcon,
   RefreshIcon,
   SearchIcon,
 } from '../../components/ui/Icons.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
+import { useBackendUserSync } from '../../hooks/useBackendUserSync.js';
 import '../../styles/dashboard.css';
 import { listIncidents } from '../../services/incidentService.js';
 import {
@@ -23,10 +23,9 @@ import {
 const DEFAULT_LIMIT = 10;
 
 export function DashboardPage() {
-  const { user, backendUser, syncUserProfile, signOut } = useAuth();
-
-  const [profileError, setProfileError] = useState('');
-  const [profileRetryTick, setProfileRetryTick] = useState(0);
+  const { user, backendUser } = useAuth();
+  const { profileLoading, profileError, retryProfileSync } =
+    useBackendUserSync();
 
   const [incidentsData, setIncidentsData] = useState({
     items: [],
@@ -46,7 +45,6 @@ export function DashboardPage() {
   const [sortOrder, setSortOrder] = useState('desc');
   const [page, setPage] = useState(1);
 
-  const [signingOut, setSigningOut] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [successNotice, setSuccessNotice] = useState('');
 
@@ -59,35 +57,6 @@ export function DashboardPage() {
 
     return () => clearTimeout(timer);
   }, [searchInput]);
-
-  // Sync Firebase user with FastAPI POST /users/me to obtain backendUser and role.
-  useEffect(() => {
-    if (!user || backendUser) {
-      return undefined;
-    }
-
-    const controller = new AbortController();
-    let cancelled = false;
-
-    async function loadProfile() {
-      try {
-        await syncUserProfile({ signal: controller.signal });
-      } catch (error) {
-        if (!cancelled && error?.code !== 'REQUEST_ABORTED') {
-          setProfileError(
-            error?.message || 'Unable to load your OpsDesk user profile.',
-          );
-        }
-      }
-    }
-
-    loadProfile();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [user, backendUser, syncUserProfile, profileRetryTick]);
 
   // Fetch incidents from GET /incidents/ once backendUser is available.
   useEffect(() => {
@@ -177,7 +146,6 @@ export function DashboardPage() {
     return [];
   }, [backendUser, incidentsData.items]);
 
-  const profileLoading = Boolean(user && !backendUser && !profileError);
   const isLoading = profileLoading || incidentsLoading;
   const activeError = profileError || incidentsError;
   const hasActiveFilters = Boolean(
@@ -188,8 +156,7 @@ export function DashboardPage() {
   function handleRetry() {
     setSuccessNotice('');
     if (profileError || !backendUser) {
-      setProfileError('');
-      setProfileRetryTick((prev) => prev + 1);
+      retryProfileSync();
     } else {
       setRefreshTick((prev) => prev + 1);
     }
@@ -223,55 +190,9 @@ export function DashboardPage() {
     setPage(1);
   }
 
-  async function handleSignOut() {
-    setSigningOut(true);
-    try {
-      await signOut();
-    } finally {
-      setSigningOut(false);
-    }
-  }
-
   return (
     <div className="dash-shell">
-      <header className="dash-header">
-        <div className="dash-header-inner">
-          <div className="dash-brand">
-            <OpsDeskLogo size={28} />
-            <span className="dash-brand-name">OpsDesk</span>
-            <span className="dash-brand-divider" aria-hidden="true">
-              /
-            </span>
-            <span className="dash-brand-section">Incidents</span>
-          </div>
-
-          <div className="dash-header-user">
-            <div className="dash-user-meta">
-              <div className="dash-user-name-row">
-                <span className="dash-user-name">
-                  {backendUser?.full_name || user?.displayName || 'OpsDesk User'}
-                </span>
-                {backendUser?.role ? (
-                  <span className="dash-role-pill">{roleMeta.label}</span>
-                ) : null}
-              </div>
-              <span className="dash-user-email">
-                {backendUser?.email || user?.email}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              className="dash-signout-btn"
-              onClick={handleSignOut}
-              disabled={signingOut}
-            >
-              <LogOutIcon size={15} />
-              <span>{signingOut ? 'Signing out...' : 'Sign out'}</span>
-            </button>
-          </div>
-        </div>
-      </header>
+      <DashboardHeader section="Incidents" />
 
       <main className="dash-main">
         <div className="dash-page-head">

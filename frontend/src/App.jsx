@@ -4,6 +4,7 @@ import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage.jsx';
 import { LoginPage } from './pages/auth/LoginPage.jsx';
 import { RegisterPage } from './pages/auth/RegisterPage.jsx';
 import { DashboardPage } from './pages/dashboard/DashboardPage.jsx';
+import { IncidentDetailsPage } from './pages/dashboard/IncidentDetailsPage.jsx';
 
 function App() {
   return (
@@ -14,6 +15,14 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/incidents/:incidentId"
+        element={
+          <ProtectedRoute>
+            <IncidentDetailsPage />
           </ProtectedRoute>
         }
       />

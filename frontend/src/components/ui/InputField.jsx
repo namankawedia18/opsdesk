@@ -14,6 +14,7 @@ export function InputField({
   hint,
   labelAction,
   endAdornment,
+  maxLength,
   required = false,
   disabled = false,
 }) {
@@ -44,6 +45,7 @@ export function InputField({
           onBlur={onBlur}
           placeholder={placeholder}
           autoComplete={autoComplete}
+          maxLength={maxLength}
           required={required}
           disabled={disabled}
           aria-invalid={Boolean(error)}

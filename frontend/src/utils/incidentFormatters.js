@@ -41,6 +41,25 @@ export const INCIDENT_STATUS_OPTIONS = [
 
 export const INCIDENT_PRIORITY_OPTIONS = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 
+const STATUS_TRANSITIONS = {
+  OPEN: ['IN_PROGRESS', 'CLOSED'],
+  IN_PROGRESS: ['WAITING_FOR_USER', 'RESOLVED'],
+  WAITING_FOR_USER: ['IN_PROGRESS', 'RESOLVED'],
+  RESOLVED: ['CLOSED', 'OPEN'],
+  CLOSED: ['OPEN'],
+};
+
+export function getAllowedNextStatuses(currentStatus) {
+  return STATUS_TRANSITIONS[currentStatus] ?? [];
+}
+
+export function requiresStatusConfirmation(currentStatus, nextStatus) {
+  return (
+    nextStatus === 'CLOSED' ||
+    (currentStatus === 'CLOSED' && Boolean(nextStatus) && nextStatus !== 'CLOSED')
+  );
+}
+
 export function getStatusMeta(status) {
   return STATUS_META[status] ?? { label: status || 'Unknown', tone: 'closed' };
 }
@@ -85,4 +104,40 @@ export function formatAssignedAgent(assignedTo) {
     return 'Unassigned';
   }
   return `Agent #${assignedTo}`;
+}
+
+export function canEditIncident(user, incident) {
+  if (!user || !incident || user.is_active === false) {
+    return false;
+  }
+
+  if (user.role === 'ADMIN') {
+    return true;
+  }
+
+  if (user.role === 'EMPLOYEE') {
+    return incident.created_by === user.id;
+  }
+
+  if (user.role === 'IT_AGENT') {
+    return incident.assigned_to === user.id;
+  }
+
+  return false;
+}
+
+export function canUpdateIncidentStatus(user, incident) {
+  if (!user || !incident || user.is_active === false) {
+    return false;
+  }
+
+  if (user.role === 'ADMIN') {
+    return true;
+  }
+
+  if (user.role === 'IT_AGENT') {
+    return incident.assigned_to === user.id;
+  }
+
+  return false;
 }

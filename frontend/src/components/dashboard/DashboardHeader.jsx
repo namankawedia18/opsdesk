@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../../hooks/useAuth.js';
+import { getRoleMeta } from '../../utils/incidentFormatters.js';
+import { LogOutIcon, OpsDeskLogo } from '../ui/Icons.jsx';
+
+export function DashboardHeader({ section = 'Incidents' }) {
+  const { user, backendUser, signOut } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const roleMeta = getRoleMeta(backendUser?.role);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await signOut();
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  return (
+    <header className="dash-header">
+      <div className="dash-header-inner">
+        <div className="dash-brand">
+          <Link to="/dashboard" className="dash-brand-link">
+            <OpsDeskLogo size={28} />
+            <span className="dash-brand-name">OpsDesk</span>
+          </Link>
+          <span className="dash-brand-divider" aria-hidden="true">
+            /
+          </span>
+          <span className="dash-brand-section">{section}</span>
+        </div>
+
+        <div className="dash-header-user">
+          <div className="dash-user-meta">
+            <div className="dash-user-name-row">
+              <span className="dash-user-name">
+                {backendUser?.full_name || user?.displayName || 'OpsDesk User'}
+              </span>
+              {backendUser?.role ? (
+                <span className="dash-role-pill">{roleMeta.label}</span>
+              ) : null}
+            </div>
+            <span className="dash-user-email">
+              {backendUser?.email || user?.email}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="dash-signout-btn"
+            onClick={handleSignOut}
+            disabled={signingOut}
+          >
+            <LogOutIcon size={15} />
+            <span>{signingOut ? 'Signing out...' : 'Sign out'}</span>
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

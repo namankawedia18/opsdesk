@@ -1,3 +1,4 @@
+import { Link, useNavigate } from 'react-router-dom';
 import {
   formatAssignedAgent,
   formatIncidentDate,
@@ -8,6 +9,15 @@ import {
 } from './IncidentStatusBadge.jsx';
 
 export function IncidentList({ incidents }) {
+  const navigate = useNavigate();
+
+  function handleContainerClick(event, incidentId) {
+    if (event.target.closest('a, button')) {
+      return;
+    }
+    navigate(`/incidents/${incidentId}`);
+  }
+
   return (
     <>
       <div className="dash-table-wrap">
@@ -24,10 +34,21 @@ export function IncidentList({ incidents }) {
           </thead>
           <tbody>
             {incidents.map((incident) => (
-              <tr key={incident.id}>
+              <tr
+                key={incident.id}
+                className="dash-row-clickable"
+                onClick={(event) => handleContainerClick(event, incident.id)}
+              >
                 <td className="dash-cell-id">#{incident.id}</td>
                 <td className="dash-cell-summary">
-                  <div className="dash-incident-title">{incident.title}</div>
+                  <div className="dash-incident-title">
+                    <Link
+                      to={`/incidents/${incident.id}`}
+                      className="dash-incident-link"
+                    >
+                      {incident.title}
+                    </Link>
+                  </div>
                   <p className="dash-incident-desc">{incident.description}</p>
                 </td>
                 <td>
@@ -56,7 +77,11 @@ export function IncidentList({ incidents }) {
 
       <div className="dash-mobile-list">
         {incidents.map((incident) => (
-          <article key={incident.id} className="dash-mobile-card">
+          <article
+            key={incident.id}
+            className="dash-mobile-card dash-mobile-card-clickable"
+            onClick={(event) => handleContainerClick(event, incident.id)}
+          >
             <div className="dash-mobile-card-top">
               <span className="dash-cell-id">#{incident.id}</span>
               <div className="dash-mobile-badges">
@@ -65,7 +90,14 @@ export function IncidentList({ incidents }) {
               </div>
             </div>
 
-            <h3 className="dash-incident-title">{incident.title}</h3>
+            <h3 className="dash-incident-title">
+              <Link
+                to={`/incidents/${incident.id}`}
+                className="dash-incident-link"
+              >
+                {incident.title}
+              </Link>
+            </h3>
             <p className="dash-incident-desc">{incident.description}</p>
 
             <dl className="dash-mobile-meta">

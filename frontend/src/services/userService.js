@@ -23,3 +23,7 @@ export function updateUserRole(userId, role, options) {
 export function deactivateUser(userId, options) {
   return apiClient.patch(`/users/${userId}/deactivate`, undefined, options);
 }
+
+export function activateUser(userId, options) {
+  return apiClient.patch(`/users/${userId}/activate`, undefined, options);
+}

@@ -13,6 +13,7 @@ from services.user_service import (
     create_user,
     update_user_role,
     deactivate_user,
+    activate_user,
     get_or_create_firebase_user
 )
 
@@ -69,7 +70,12 @@ def change_user_role(
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin)
 ):
-    return update_user_role(db, user_id, role_data.role)
+    return update_user_role(
+        db,
+        user_id,
+        role_data.role,
+        acting_admin_id=admin.id
+    )
 
 
 @router.patch("/{user_id}/deactivate", response_model=UserResponse)
@@ -78,4 +84,13 @@ def disable_user(
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin)
 ):
-    return deactivate_user(db, user_id)
+    return deactivate_user(db, user_id, acting_admin_id=admin.id)
+
+
+@router.patch("/{user_id}/activate", response_model=UserResponse)
+def enable_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
+):
+    return activate_user(db, user_id)

@@ -74,8 +74,15 @@ def create_user(db: Session, user_data: UserCreate):
 def update_user_role(
     db: Session,
     user_id: int,
-    role: Literal["EMPLOYEE", "IT_AGENT", "ADMIN"]
+    role: Literal["EMPLOYEE", "IT_AGENT", "ADMIN"],
+    acting_admin_id: int | None = None
 ):
+    if acting_admin_id is not None and user_id == acting_admin_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Administrators cannot change their own role"
+        )
+
     user = get_user_by_id(db, user_id)
 
     user.role = role
@@ -93,10 +100,15 @@ def update_user_role(
     return user
 
 
-def deactivate_user(db: Session, user_id: int):
+def _set_user_active_status(
+    db: Session,
+    user_id: int,
+    is_active: bool,
+    error_detail: str
+):
     user = get_user_by_id(db, user_id)
 
-    user.is_active = False
+    user.is_active = is_active
 
     try:
         db.commit()
@@ -105,10 +117,38 @@ def deactivate_user(db: Session, user_id: int):
         db.rollback()
         raise HTTPException(
             status_code=500,
-            detail="Failed to deactivate user"
+            detail=error_detail
         )
 
     return user
+
+
+def deactivate_user(
+    db: Session,
+    user_id: int,
+    acting_admin_id: int | None = None
+):
+    if acting_admin_id is not None and user_id == acting_admin_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Administrators cannot deactivate their own account"
+        )
+
+    return _set_user_active_status(
+        db,
+        user_id,
+        False,
+        "Failed to deactivate user"
+    )
+
+
+def activate_user(db: Session, user_id: int):
+    return _set_user_active_status(
+        db,
+        user_id,
+        True,
+        "Failed to activate user"
+    )
 
 
 def get_or_create_firebase_user(db: Session, firebase_user: dict):

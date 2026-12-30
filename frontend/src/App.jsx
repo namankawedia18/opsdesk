@@ -3,6 +3,7 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute.jsx';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage.jsx';
 import { LoginPage } from './pages/auth/LoginPage.jsx';
 import { RegisterPage } from './pages/auth/RegisterPage.jsx';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage.jsx';
 import { DashboardPage } from './pages/dashboard/DashboardPage.jsx';
 import { IncidentDetailsPage } from './pages/dashboard/IncidentDetailsPage.jsx';
 
@@ -23,6 +24,14 @@ function App() {
         element={
           <ProtectedRoute>
             <IncidentDetailsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/users"
+        element={
+          <ProtectedRoute>
+            <AdminUsersPage />
           </ProtectedRoute>
         }
       />

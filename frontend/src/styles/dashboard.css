@@ -28,6 +28,46 @@
   gap: 10px;
 }
 
+.dash-header-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.dash-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dash-nav-link {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--ops-radius-md);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ops-slate-300);
+  text-decoration: none;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.dash-nav-link:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.08);
+  text-decoration: none;
+}
+
+.dash-nav-link.is-active {
+  color: #ffffff;
+  background-color: rgba(37, 99, 235, 0.4);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+}
+
 .dash-brand-link {
   display: inline-flex;
   align-items: center;
@@ -100,6 +140,29 @@
   color: #bfdbfe;
   background-color: rgba(37, 99, 235, 0.28);
   border: 1px solid rgba(96, 165, 250, 0.32);
+}
+
+.dash-account-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.dash-account-pill.is-active {
+  color: #bbf7d0;
+  background-color: rgba(21, 128, 61, 0.28);
+  border: 1px solid rgba(74, 222, 128, 0.32);
+}
+
+.dash-account-pill.is-inactive {
+  color: #fecaca;
+  background-color: rgba(185, 28, 28, 0.28);
+  border: 1px solid rgba(248, 113, 113, 0.35);
 }
 
 .dash-signout-btn {
@@ -1269,5 +1332,154 @@
 
   .dash-comment-actions .auth-btn {
     width: 100%;
+  }
+}
+
+/* Admin User Management */
+.dash-users-toolbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(180px, 240px));
+  gap: 12px;
+  padding: 16px 20px;
+  background-color: var(--ops-surface);
+  border-bottom: 1px solid var(--ops-slate-200);
+}
+
+.dash-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dash-user-name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--ops-slate-900);
+}
+
+.dash-user-email-cell {
+  color: var(--ops-slate-600);
+  word-break: break-word;
+}
+
+.dash-user-status-active {
+  color: #15803d;
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.dash-user-status-inactive {
+  color: #b91c1c;
+  background-color: #fef2f2;
+  border-color: #fecaca;
+}
+
+.dash-user-role-badge {
+  color: #1e3a8a;
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.dash-role-editor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dash-role-select {
+  height: 34px;
+  width: auto;
+  min-width: 130px;
+  padding: 0 10px;
+  font-size: 0.8125rem;
+}
+
+.dash-btn-sm {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+}
+
+.dash-btn-danger-outline {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ops-error-600);
+  background-color: var(--ops-surface);
+  border: 1px solid var(--ops-error-200);
+  border-radius: var(--ops-radius-md);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.dash-btn-danger-outline:hover:not(:disabled) {
+  background-color: var(--ops-error-50);
+  border-color: var(--ops-error-600);
+}
+
+.dash-btn-danger-outline:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dash-btn-danger-solid {
+  height: 42px;
+  padding: 0 16px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: var(--ops-error-600);
+  border: 1px solid var(--ops-error-600);
+  border-radius: var(--ops-radius-md);
+  cursor: pointer;
+}
+
+.dash-btn-danger-solid:hover:not(:disabled) {
+  background-color: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.dash-btn-danger-solid:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dash-self-note {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ops-slate-500);
+  white-space: nowrap;
+}
+
+.dash-mobile-user-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ops-slate-100);
+}
+
+@media (max-width: 720px) {
+  .dash-users-toolbar {
+    grid-template-columns: 1fr;
+    padding: 14px 16px;
+  }
+
+  .dash-header-left {
+    gap: 12px;
+  }
+
+  .dash-role-editor {
+    width: 100%;
+  }
+
+  .dash-role-select {
+    flex: 1;
   }
 }

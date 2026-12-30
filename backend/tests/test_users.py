@@ -145,3 +145,41 @@ def test_non_admin_cannot_list_users(client):
     response = client.get("/users/")
 
     assert response.status_code == 403
+
+
+def test_activate_user(admin_client, test_user):
+    deactivate_res = admin_client.patch(f"/users/{test_user.id}/deactivate")
+    assert deactivate_res.status_code == 200
+    assert deactivate_res.json()["is_active"] is False
+
+    activate_res = admin_client.patch(f"/users/{test_user.id}/activate")
+    assert activate_res.status_code == 200
+    assert activate_res.json()["is_active"] is True
+
+
+def test_admin_cannot_deactivate_self(admin_client, admin_user):
+    response = admin_client.patch(f"/users/{admin_user.id}/deactivate")
+
+    assert response.status_code == 400
+
+
+def test_admin_cannot_change_own_role(admin_client, admin_user):
+    response = admin_client.patch(
+        f"/users/{admin_user.id}/role",
+        json={"role": "EMPLOYEE"}
+    )
+
+    assert response.status_code == 400
+
+
+def test_non_admin_cannot_mutate_user_role_or_status(client, test_user):
+    role_res = client.patch(
+        f"/users/{test_user.id}/role",
+        json={"role": "ADMIN"}
+    )
+    deactivate_res = client.patch(f"/users/{test_user.id}/deactivate")
+    activate_res = client.patch(f"/users/{test_user.id}/activate")
+
+    assert role_res.status_code == 403
+    assert deactivate_res.status_code == 403
+    assert activate_res.status_code == 403

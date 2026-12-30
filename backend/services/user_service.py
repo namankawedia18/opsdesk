@@ -34,6 +34,25 @@ def get_user_by_firebase_uid(db: Session, firebase_uid: str):
     ).first()
 
 
+def list_users(
+    db: Session,
+    role: Literal["EMPLOYEE", "IT_AGENT", "ADMIN"] | None = None,
+    is_active: bool | None = None
+):
+    query = db.query(UserModel)
+
+    if role is not None:
+        query = query.filter(UserModel.role == role)
+
+    if is_active is not None:
+        query = query.filter(UserModel.is_active == is_active)
+
+    return query.order_by(
+        UserModel.full_name.asc(),
+        UserModel.id.asc()
+    ).all()
+
+
 def create_user(db: Session, user_data: UserCreate):
     new_user = UserModel(**user_data.model_dump())
 

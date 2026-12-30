@@ -1106,3 +1106,47 @@
     min-width: 0;
   }
 }
+
+/* Assignment section */
+.dash-assign-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.875rem;
+  color: var(--ops-slate-600);
+}
+
+.dash-spinner-sm {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+}
+
+.dash-assign-agent-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dash-assign-agent-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ops-slate-900);
+}
+
+.dash-assign-agent-meta {
+  font-size: 0.8125rem;
+  color: var(--ops-slate-500);
+}
+
+.dash-assign-unassigned {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ops-slate-500);
+}
+
+.dash-assign-empty {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ops-slate-500);
+}

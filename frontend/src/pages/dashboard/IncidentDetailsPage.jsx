@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { DashboardHeader } from '../../components/dashboard/DashboardHeader.jsx';
 import { EditIncidentModal } from '../../components/dashboard/EditIncidentModal.jsx';
+import { IncidentAssignmentSection } from '../../components/dashboard/IncidentAssignmentSection.jsx';
 import { IncidentStatusSection } from '../../components/dashboard/IncidentStatusSection.jsx';
 import {
   IncidentPriorityBadge,
@@ -19,6 +20,7 @@ import { useBackendUserSync } from '../../hooks/useBackendUserSync.js';
 import { getIncidentById } from '../../services/incidentService.js';
 import '../../styles/dashboard.css';
 import {
+  canAssignIncident,
   canEditIncident,
   canUpdateIncidentStatus,
   formatAssignedAgent,
@@ -113,6 +115,12 @@ export function IncidentDetailsPage() {
     !profileError &&
     !fetchError &&
     canUpdateIncidentStatus(backendUser, currentIncident);
+  const showAssignmentSection =
+    !isLoading &&
+    !profileError &&
+    !fetchError &&
+    Boolean(currentIncident) &&
+    canAssignIncident(backendUser);
 
   function handleRetry() {
     setSuccessNotice('');
@@ -151,6 +159,23 @@ export function IncidentDetailsPage() {
       updatedIncident?.id
         ? `Incident #${updatedIncident.id} status updated to ${statusLabel}.`
         : 'Incident status updated successfully.',
+    );
+    setRetryTick((prev) => prev + 1);
+  }
+
+  function handleIncidentAssigned(updatedIncident, assignedAgent) {
+    if (updatedIncident) {
+      setIncident(updatedIncident);
+    }
+    const agentLabel = assignedAgent
+      ? `${assignedAgent.full_name} (${assignedAgent.email})`
+      : updatedIncident?.assigned_to != null
+        ? `Agent #${updatedIncident.assigned_to}`
+        : 'selected IT agent';
+    setSuccessNotice(
+      updatedIncident?.id
+        ? `Incident #${updatedIncident.id} assigned to ${agentLabel}.`
+        : `Incident assigned to ${agentLabel}.`,
     );
     setRetryTick((prev) => prev + 1);
   }
@@ -326,6 +351,14 @@ export function IncidentDetailsPage() {
                   </div>
                 </dl>
               </div>
+
+              {showAssignmentSection ? (
+                <IncidentAssignmentSection
+                  key={`${currentIncident.id}-${currentIncident.assigned_to ?? 'unassigned'}`}
+                  incident={currentIncident}
+                  onAssigned={handleIncidentAssigned}
+                />
+              ) : null}
 
               {showStatusSection ? (
                 <IncidentStatusSection

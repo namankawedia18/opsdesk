@@ -116,3 +116,32 @@ def test_get_nonexistent_user_by_email(admin_client):
     )
 
     assert response.status_code == 404
+
+
+def test_list_active_it_agents(admin_client, db, test_user, agent_user):
+    from models import User
+
+    inactive_agent = User(
+        firebase_uid="inactive-agent-uid",
+        full_name="Inactive Agent",
+        email="inactive.agent@example.com",
+        role="IT_AGENT",
+        is_active=False
+    )
+    db.add(inactive_agent)
+    db.commit()
+
+    response = admin_client.get("/users/?role=IT_AGENT&is_active=true")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["id"] == agent_user.id
+    assert data[0]["role"] == "IT_AGENT"
+    assert data[0]["is_active"] is True
+
+
+def test_non_admin_cannot_list_users(client):
+    response = client.get("/users/")
+
+    assert response.status_code == 403

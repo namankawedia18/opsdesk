@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from models import User
@@ -7,6 +9,7 @@ from security import get_current_firebase_user, require_admin
 from services.user_service import (
     get_user_by_id,
     get_user_by_email,
+    list_users,
     create_user,
     update_user_role,
     deactivate_user,
@@ -22,6 +25,16 @@ def register_current_user(
     db: Session = Depends(get_db)
 ):
     return get_or_create_firebase_user(db, firebase_user)
+
+
+@router.get("/", response_model=list[UserResponse])
+def read_users(
+    role: Literal["EMPLOYEE", "IT_AGENT", "ADMIN"] | None = None,
+    is_active: bool | None = None,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
+):
+    return list_users(db, role=role, is_active=is_active)
 
 
 

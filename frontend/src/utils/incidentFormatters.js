@@ -126,6 +126,10 @@ export function canEditIncident(user, incident) {
   return false;
 }
 
+export function canAssignIncident(user) {
+  return Boolean(user && user.is_active !== false && user.role === 'ADMIN');
+}
+
 export function canUpdateIncidentStatus(user, incident) {
   if (!user || !incident || user.is_active === false) {
     return false;

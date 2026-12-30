@@ -4,6 +4,10 @@ export function syncCurrentUserProfile(options) {
   return apiClient.post('/users/me', undefined, options);
 }
 
+export function listUsers(params, options = {}) {
+  return apiClient.get('/users/', { ...options, params });
+}
+
 export function getUserById(userId, options) {
   return apiClient.get(`/users/${userId}`, options);
 }

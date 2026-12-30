@@ -167,14 +167,20 @@ def get_incidents(
         current_user
     )
 
-    # SEARCH
+    # SEARCH (escape SQL LIKE wildcards so % and _ match literally)
     if search and search.strip():
-        search_term = f"%{search.strip()}%"
+        escaped = (
+            search.strip()
+            .replace("!", "!!")
+            .replace("%", "!%")
+            .replace("_", "!_")
+        )
+        search_term = f"%{escaped}%"
 
         query = query.filter(
             or_(
-                IncidentModel.title.ilike(search_term),
-                IncidentModel.description.ilike(search_term)
+                IncidentModel.title.ilike(search_term, escape="!"),
+                IncidentModel.description.ilike(search_term, escape="!")
             )
         )
 
@@ -400,7 +406,7 @@ def update_incident_status(
     current_status = existing_incident.status
     new_status = status_data.status
 
-    allowed_statuses = STATUS_TRANSITIONS[current_status]
+    allowed_statuses = STATUS_TRANSITIONS.get(current_status, [])
 
     if new_status not in allowed_statuses:
         raise HTTPException(

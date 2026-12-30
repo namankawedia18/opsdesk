@@ -1,17 +1,38 @@
-from pydantic import BaseModel, ConfigDict, Field, EmailStr
+from pydantic import BaseModel, ConfigDict, Field, EmailStr, field_validator
 from typing import Literal
 from fastapi import Query
 from datetime import datetime
 
+
+def _validate_non_blank(value: str) -> str:
+    trimmed = value.strip()
+    if not trimmed:
+        raise ValueError("Field cannot be empty or whitespace")
+    return trimmed
+
+
 class Incident(BaseModel):
-    title : str
-    description : str
+    title: str = Field(min_length=1, max_length=255)
+    description: str = Field(min_length=1, max_length=10000)
     priority: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] = "MEDIUM"
-    
+
+    @field_validator("title", "description")
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        return _validate_non_blank(value)
+
+
 class IncidentUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=1)
-    description: str | None = Field(default=None, min_length=1)
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    description: str | None = Field(default=None, min_length=1, max_length=10000)
     priority: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] | None = None
+
+    @field_validator("title", "description")
+    @classmethod
+    def strip_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _validate_non_blank(value)
     
 class IncidentResponse(BaseModel):
     id: int

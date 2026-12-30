@@ -194,7 +194,12 @@ def get_or_create_firebase_user(db: Session, firebase_user: dict):
         # Handle a possible simultaneous profile creation
         existing_user = get_user_by_firebase_uid(db, firebase_uid)
 
-        if existing_user and existing_user.is_active:
+        if existing_user:
+            if not existing_user.is_active:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Your account has been deactivated"
+                )
             return existing_user
 
         raise HTTPException(

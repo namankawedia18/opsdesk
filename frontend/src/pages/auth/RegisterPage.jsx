@@ -15,7 +15,8 @@ import { getFirebaseAuthErrorMessage } from '../../services/authService.js';
 import { validateRegisterForm } from '../../utils/validation.js';
 
 export function RegisterPage() {
-  const { user, loading, register, signOut } = useAuth();
+  const { user, loading, sessionError, clearSessionError, register, signOut } =
+    useAuth();
   const [sessionSuccessMessage, setSessionSuccessMessage] = useState('');
 
   const {
@@ -53,6 +54,7 @@ export function RegisterPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    clearSessionError();
     if (!validateOnSubmit()) {
       clearBanner();
       return;
@@ -113,6 +115,12 @@ export function RegisterPage() {
     );
   }
 
+  const activeBanner = banner.message
+    ? banner
+    : sessionError
+      ? { variant: 'error', message: sessionError }
+      : { variant: 'info', message: '' };
+
   return (
     <AuthLayout
       title="Create your OpsDesk account"
@@ -123,7 +131,9 @@ export function RegisterPage() {
         </span>
       }
     >
-      <AlertBanner variant={banner.variant}>{banner.message}</AlertBanner>
+      <AlertBanner variant={activeBanner.variant}>
+        {activeBanner.message}
+      </AlertBanner>
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <InputField

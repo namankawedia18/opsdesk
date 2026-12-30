@@ -16,7 +16,8 @@ import { getFirebaseAuthErrorMessage } from '../../services/authService.js';
 import { validateLoginForm } from '../../utils/validation.js';
 
 export function LoginPage() {
-  const { user, loading, signIn, signOut } = useAuth();
+  const { user, loading, sessionError, clearSessionError, signIn, signOut } =
+    useAuth();
   const [sessionSuccessMessage, setSessionSuccessMessage] = useState('');
 
   const {
@@ -53,6 +54,7 @@ export function LoginPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    clearSessionError();
     if (!validateOnSubmit()) {
       clearBanner();
       return;
@@ -113,6 +115,12 @@ export function LoginPage() {
     );
   }
 
+  const activeBanner = banner.message
+    ? banner
+    : sessionError
+      ? { variant: 'error', message: sessionError }
+      : { variant: 'info', message: '' };
+
   return (
     <AuthLayout
       title="Sign in to OpsDesk"
@@ -124,7 +132,9 @@ export function LoginPage() {
         </span>
       }
     >
-      <AlertBanner variant={banner.variant}>{banner.message}</AlertBanner>
+      <AlertBanner variant={activeBanner.variant}>
+        {activeBanner.message}
+      </AlertBanner>
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <InputField

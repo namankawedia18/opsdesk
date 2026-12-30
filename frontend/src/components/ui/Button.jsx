@@ -1,3 +1,9 @@
+const BUTTON_VARIANT_CLASS = {
+  primary: 'auth-btn-primary',
+  secondary: 'auth-btn-secondary',
+  google: 'auth-btn-google',
+};
+
 export function Button({
   type = 'button',
   variant = 'primary',
@@ -7,7 +13,7 @@ export function Button({
   children,
 }) {
   const variantClass =
-    variant === 'google' ? 'auth-btn-google' : 'auth-btn-primary';
+    BUTTON_VARIANT_CLASS[variant] ?? BUTTON_VARIANT_CLASS.primary;
 
   return (
     <button

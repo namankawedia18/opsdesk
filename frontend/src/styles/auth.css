@@ -257,6 +257,19 @@
   color: var(--ops-slate-900);
 }
 
+.auth-btn-secondary {
+  color: var(--ops-slate-700);
+  background-color: var(--ops-surface);
+  border: 1px solid var(--ops-slate-300);
+  box-shadow: var(--ops-shadow-sm);
+}
+
+.auth-btn-secondary:hover:not(:disabled) {
+  background-color: var(--ops-slate-50);
+  border-color: var(--ops-slate-400);
+  color: var(--ops-slate-900);
+}
+
 /* Divider */
 .auth-divider {
   display: flex;
@@ -305,6 +318,50 @@
   color: var(--ops-error-600);
   background-color: var(--ops-error-50);
   border: 1px solid var(--ops-error-200);
+}
+
+.auth-banner-success {
+  color: var(--ops-success-700);
+  background-color: var(--ops-success-50);
+  border: 1px solid var(--ops-success-200);
+}
+
+/* Authenticated session summary */
+.auth-session-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 20px;
+  background-color: var(--ops-slate-50);
+  border: 1px solid var(--ops-slate-200);
+  border-radius: var(--ops-radius-md);
+}
+
+.auth-session-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.auth-session-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ops-slate-500);
+}
+
+.auth-session-value {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ops-slate-900);
+  word-break: break-word;
+}
+
+.auth-loading-state {
+  padding: 16px 0;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--ops-slate-500);
 }
 
 /* Card footer */

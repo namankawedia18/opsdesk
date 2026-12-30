@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AuthenticatedSession } from '../../components/auth/AuthenticatedSession.jsx';
 import { GoogleAuthButton } from '../../components/auth/GoogleAuthButton.jsx';
 import { AlertBanner } from '../../components/ui/AlertBanner.jsx';
 import { AuthDivider } from '../../components/ui/AuthDivider.jsx';
@@ -6,19 +8,28 @@ import { Button } from '../../components/ui/Button.jsx';
 import { CheckboxField } from '../../components/ui/CheckboxField.jsx';
 import { InputField } from '../../components/ui/InputField.jsx';
 import { PasswordField } from '../../components/ui/PasswordField.jsx';
+import { useAuth } from '../../hooks/useAuth.js';
 import { useAuthForm } from '../../hooks/useAuthForm.js';
 import { AuthLayout } from '../../layouts/AuthLayout.jsx';
+import { getFirebaseAuthErrorMessage } from '../../services/authService.js';
 import { validateLoginForm } from '../../utils/validation.js';
 
 export function LoginPage() {
+  const { user, loading, signIn, signOut } = useAuth();
+  const [sessionSuccessMessage, setSessionSuccessMessage] = useState('');
+
   const {
     values,
     errors,
-    statusMessage,
-    setStatusMessage,
+    banner,
+    setBanner,
+    clearBanner,
+    isSubmitting,
+    setIsSubmitting,
     handleChange,
     handleBlur,
     validateOnSubmit,
+    resetForm,
   } = useAuthForm({
     initialValues: {
       email: '',
@@ -28,21 +39,73 @@ export function LoginPage() {
     validate: validateLoginForm,
   });
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (!validateOnSubmit()) {
-      setStatusMessage('');
+      clearBanner();
       return;
     }
 
-    setStatusMessage(
-      'Authentication provider is not connected yet. Sign-in validation passed and is ready for identity integration.',
-    );
+    setIsSubmitting(true);
+    clearBanner();
+
+    try {
+      await signIn({
+        email: values.email,
+        password: values.password,
+        rememberMe: values.rememberMe,
+      });
+      setSessionSuccessMessage('Signed in successfully.');
+      resetForm();
+    } catch (error) {
+      setBanner({
+        variant: 'error',
+        message: getFirebaseAuthErrorMessage(error, 'login'),
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function handleGoogleContinue() {
-    setStatusMessage(
-      'Google SSO is not connected yet. Identity provider integration will be enabled in a subsequent step.',
+    setBanner({
+      variant: 'info',
+      message:
+        'Google SSO is not connected yet. Identity provider integration will be enabled in a subsequent step.',
+    });
+  }
+
+  async function handleSignOut() {
+    await signOut();
+    setSessionSuccessMessage('');
+    clearBanner();
+  }
+
+  if (loading) {
+    return (
+      <AuthLayout
+        title="Sign in to OpsDesk"
+        subtitle="Checking your authentication session..."
+      >
+        <p className="auth-loading-state">Loading session...</p>
+      </AuthLayout>
+    );
+  }
+
+  if (user) {
+    return (
+      <AuthLayout
+        title="Active session"
+        subtitle="Your OpsDesk account is authenticated."
+      >
+        <AuthenticatedSession
+          user={user}
+          successMessage={
+            sessionSuccessMessage || 'You are currently signed in to OpsDesk.'
+          }
+          onSignOut={handleSignOut}
+        />
+      </AuthLayout>
     );
   }
 
@@ -57,7 +120,7 @@ export function LoginPage() {
         </span>
       }
     >
-      <AlertBanner variant="info">{statusMessage}</AlertBanner>
+      <AlertBanner variant={banner.variant}>{banner.message}</AlertBanner>
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <InputField
@@ -71,6 +134,7 @@ export function LoginPage() {
           placeholder="alex.morgan@company.com"
           autoComplete="email"
           error={errors.email}
+          disabled={isSubmitting}
           required
         />
 
@@ -83,6 +147,7 @@ export function LoginPage() {
           onBlur={handleBlur}
           autoComplete="current-password"
           error={errors.password}
+          disabled={isSubmitting}
           labelAction={
             <Link to="/forgot-password" className="auth-label-action">
               Forgot password?
@@ -97,16 +162,25 @@ export function LoginPage() {
           label="Remember me on this device"
           checked={values.rememberMe}
           onChange={handleChange}
+          disabled={isSubmitting}
         />
 
-        <Button type="submit" variant="primary" fullWidth>
-          Sign in
+        <Button
+          type="submit"
+          variant="primary"
+          fullWidth
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? 'Signing in...' : 'Sign in'}
         </Button>
       </form>
 
       <AuthDivider />
 
-      <GoogleAuthButton onClick={handleGoogleContinue} />
+      <GoogleAuthButton
+        onClick={handleGoogleContinue}
+        disabled={isSubmitting}
+      />
     </AuthLayout>
   );
 }

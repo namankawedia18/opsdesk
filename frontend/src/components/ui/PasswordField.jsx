@@ -15,6 +15,7 @@ export function PasswordField({
   hint,
   labelAction,
   required = false,
+  disabled = false,
 }) {
   const [visible, setVisible] = useState(false);
 
@@ -33,10 +34,12 @@ export function PasswordField({
       hint={hint}
       labelAction={labelAction}
       required={required}
+      disabled={disabled}
       endAdornment={
         <button
           type="button"
           className="auth-input-toggle"
+          disabled={disabled}
           onClick={() => setVisible((prev) => !prev)}
           aria-label={visible ? 'Hide password' : 'Show password'}
           aria-pressed={visible}

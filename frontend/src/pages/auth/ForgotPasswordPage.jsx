@@ -3,19 +3,27 @@ import { AlertBanner } from '../../components/ui/AlertBanner.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { ArrowLeftIcon } from '../../components/ui/Icons.jsx';
 import { InputField } from '../../components/ui/InputField.jsx';
+import { useAuth } from '../../hooks/useAuth.js';
 import { useAuthForm } from '../../hooks/useAuthForm.js';
 import { AuthLayout } from '../../layouts/AuthLayout.jsx';
+import { getFirebaseAuthErrorMessage } from '../../services/authService.js';
 import { validateForgotPasswordForm } from '../../utils/validation.js';
 
 export function ForgotPasswordPage() {
+  const { resetPassword } = useAuth();
+
   const {
     values,
     errors,
-    statusMessage,
-    setStatusMessage,
+    banner,
+    setBanner,
+    clearBanner,
+    isSubmitting,
+    setIsSubmitting,
     handleChange,
     handleBlur,
     validateOnSubmit,
+    resetForm,
   } = useAuthForm({
     initialValues: {
       email: '',
@@ -23,16 +31,32 @@ export function ForgotPasswordPage() {
     validate: validateForgotPasswordForm,
   });
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (!validateOnSubmit()) {
-      setStatusMessage('');
+      clearBanner();
       return;
     }
 
-    setStatusMessage(
-      'Password reset service is not connected yet. Email validation passed and is ready for identity integration.',
-    );
+    const targetEmail = values.email.trim();
+    setIsSubmitting(true);
+    clearBanner();
+
+    try {
+      await resetPassword(targetEmail);
+      resetForm();
+      setBanner({
+        variant: 'success',
+        message: `Password reset email sent to ${targetEmail}. Check your inbox and spam folder for reset instructions.`,
+      });
+    } catch (error) {
+      setBanner({
+        variant: 'error',
+        message: getFirebaseAuthErrorMessage(error, 'reset'),
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -46,7 +70,7 @@ export function ForgotPasswordPage() {
         </Link>
       }
     >
-      <AlertBanner variant="info">{statusMessage}</AlertBanner>
+      <AlertBanner variant={banner.variant}>{banner.message}</AlertBanner>
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <InputField
@@ -60,11 +84,17 @@ export function ForgotPasswordPage() {
           placeholder="alex.morgan@company.com"
           autoComplete="email"
           error={errors.email}
+          disabled={isSubmitting}
           required
         />
 
-        <Button type="submit" variant="primary" fullWidth>
-          Reset password
+        <Button
+          type="submit"
+          variant="primary"
+          fullWidth
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? 'Sending reset link...' : 'Reset password'}
         </Button>
       </form>
     </AuthLayout>

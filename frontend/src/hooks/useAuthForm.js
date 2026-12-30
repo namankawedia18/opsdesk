@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { hasValidationErrors } from '../utils/validation.js';
 
+const EMPTY_BANNER = { variant: 'info', message: '' };
+
 export function useAuthForm({ initialValues, validate }) {
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
-  const [statusMessage, setStatusMessage] = useState('');
+  const [banner, setBanner] = useState(EMPTY_BANNER);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   function handleChange(event) {
     const { name, type, value, checked } = event.target;
@@ -13,8 +16,8 @@ export function useAuthForm({ initialValues, validate }) {
     const nextValues = { ...values, [name]: nextValue };
 
     setValues(nextValues);
-    if (statusMessage) {
-      setStatusMessage('');
+    if (banner.message) {
+      setBanner(EMPTY_BANNER);
     }
 
     if (touched[name] || (name === 'password' && touched.confirmPassword)) {
@@ -48,13 +51,27 @@ export function useAuthForm({ initialValues, validate }) {
     return !hasValidationErrors(nextErrors);
   }
 
+  function clearBanner() {
+    setBanner(EMPTY_BANNER);
+  }
+
+  function resetForm() {
+    setValues(initialValues);
+    setErrors({});
+    setTouched({});
+  }
+
   return {
     values,
     errors,
-    statusMessage,
-    setStatusMessage,
+    banner,
+    setBanner,
+    clearBanner,
+    isSubmitting,
+    setIsSubmitting,
     handleChange,
     handleBlur,
     validateOnSubmit,
+    resetForm,
   };
 }

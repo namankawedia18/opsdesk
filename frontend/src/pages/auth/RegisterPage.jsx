@@ -1,23 +1,34 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AuthenticatedSession } from '../../components/auth/AuthenticatedSession.jsx';
 import { GoogleAuthButton } from '../../components/auth/GoogleAuthButton.jsx';
 import { AlertBanner } from '../../components/ui/AlertBanner.jsx';
 import { AuthDivider } from '../../components/ui/AuthDivider.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { InputField } from '../../components/ui/InputField.jsx';
 import { PasswordField } from '../../components/ui/PasswordField.jsx';
+import { useAuth } from '../../hooks/useAuth.js';
 import { useAuthForm } from '../../hooks/useAuthForm.js';
 import { AuthLayout } from '../../layouts/AuthLayout.jsx';
+import { getFirebaseAuthErrorMessage } from '../../services/authService.js';
 import { validateRegisterForm } from '../../utils/validation.js';
 
 export function RegisterPage() {
+  const { user, loading, register, signOut } = useAuth();
+  const [sessionSuccessMessage, setSessionSuccessMessage] = useState('');
+
   const {
     values,
     errors,
-    statusMessage,
-    setStatusMessage,
+    banner,
+    setBanner,
+    clearBanner,
+    isSubmitting,
+    setIsSubmitting,
     handleChange,
     handleBlur,
     validateOnSubmit,
+    resetForm,
   } = useAuthForm({
     initialValues: {
       fullName: '',
@@ -28,21 +39,73 @@ export function RegisterPage() {
     validate: validateRegisterForm,
   });
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (!validateOnSubmit()) {
-      setStatusMessage('');
+      clearBanner();
       return;
     }
 
-    setStatusMessage(
-      'Account provisioning is not connected yet. Registration details passed validation and await identity integration.',
-    );
+    setIsSubmitting(true);
+    clearBanner();
+
+    try {
+      await register({
+        fullName: values.fullName,
+        email: values.email,
+        password: values.password,
+      });
+      setSessionSuccessMessage('Account created and signed in successfully.');
+      resetForm();
+    } catch (error) {
+      setBanner({
+        variant: 'error',
+        message: getFirebaseAuthErrorMessage(error, 'register'),
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function handleGoogleContinue() {
-    setStatusMessage(
-      'Google SSO is not connected yet. Identity provider integration will be enabled in a subsequent step.',
+    setBanner({
+      variant: 'info',
+      message:
+        'Google SSO is not connected yet. Identity provider integration will be enabled in a subsequent step.',
+    });
+  }
+
+  async function handleSignOut() {
+    await signOut();
+    setSessionSuccessMessage('');
+    clearBanner();
+  }
+
+  if (loading) {
+    return (
+      <AuthLayout
+        title="Create your OpsDesk account"
+        subtitle="Checking your authentication session..."
+      >
+        <p className="auth-loading-state">Loading session...</p>
+      </AuthLayout>
+    );
+  }
+
+  if (user) {
+    return (
+      <AuthLayout
+        title="Active session"
+        subtitle="Your OpsDesk account is authenticated."
+      >
+        <AuthenticatedSession
+          user={user}
+          successMessage={
+            sessionSuccessMessage || 'You are currently signed in to OpsDesk.'
+          }
+          onSignOut={handleSignOut}
+        />
+      </AuthLayout>
     );
   }
 
@@ -56,7 +119,7 @@ export function RegisterPage() {
         </span>
       }
     >
-      <AlertBanner variant="info">{statusMessage}</AlertBanner>
+      <AlertBanner variant={banner.variant}>{banner.message}</AlertBanner>
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <InputField
@@ -70,6 +133,7 @@ export function RegisterPage() {
           placeholder="Alex Morgan"
           autoComplete="name"
           error={errors.fullName}
+          disabled={isSubmitting}
           required
         />
 
@@ -84,6 +148,7 @@ export function RegisterPage() {
           placeholder="alex.morgan@company.com"
           autoComplete="email"
           error={errors.email}
+          disabled={isSubmitting}
           required
         />
 
@@ -97,6 +162,7 @@ export function RegisterPage() {
           autoComplete="new-password"
           hint="Use at least 8 characters with both letters and numbers."
           error={errors.password}
+          disabled={isSubmitting}
           required
         />
 
@@ -109,17 +175,26 @@ export function RegisterPage() {
           onBlur={handleBlur}
           autoComplete="new-password"
           error={errors.confirmPassword}
+          disabled={isSubmitting}
           required
         />
 
-        <Button type="submit" variant="primary" fullWidth>
-          Create account
+        <Button
+          type="submit"
+          variant="primary"
+          fullWidth
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? 'Creating account...' : 'Create account'}
         </Button>
       </form>
 
       <AuthDivider />
 
-      <GoogleAuthButton onClick={handleGoogleContinue} />
+      <GoogleAuthButton
+        onClick={handleGoogleContinue}
+        disabled={isSubmitting}
+      />
     </AuthLayout>
   );
 }

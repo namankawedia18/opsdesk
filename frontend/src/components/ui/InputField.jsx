@@ -15,6 +15,7 @@ export function InputField({
   labelAction,
   endAdornment,
   required = false,
+  disabled = false,
 }) {
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
@@ -44,6 +45,7 @@ export function InputField({
           placeholder={placeholder}
           autoComplete={autoComplete}
           required={required}
+          disabled={disabled}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
           className={[

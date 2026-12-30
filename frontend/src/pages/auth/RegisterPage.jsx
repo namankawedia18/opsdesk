@@ -9,6 +9,7 @@ import { InputField } from '../../components/ui/InputField.jsx';
 import { PasswordField } from '../../components/ui/PasswordField.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useAuthForm } from '../../hooks/useAuthForm.js';
+import { useGoogleSignIn } from '../../hooks/useGoogleSignIn.js';
 import { AuthLayout } from '../../layouts/AuthLayout.jsx';
 import { getFirebaseAuthErrorMessage } from '../../services/authService.js';
 import { validateRegisterForm } from '../../utils/validation.js';
@@ -39,6 +40,17 @@ export function RegisterPage() {
     validate: validateRegisterForm,
   });
 
+  const { isGoogleSubmitting, handleGoogleSignIn } = useGoogleSignIn({
+    clearBanner,
+    setBanner,
+    onSuccess: () => {
+      setSessionSuccessMessage('Signed in with Google successfully.');
+      resetForm();
+    },
+  });
+
+  const isBusy = isSubmitting || isGoogleSubmitting;
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (!validateOnSubmit()) {
@@ -65,14 +77,6 @@ export function RegisterPage() {
     } finally {
       setIsSubmitting(false);
     }
-  }
-
-  function handleGoogleContinue() {
-    setBanner({
-      variant: 'info',
-      message:
-        'Google SSO is not connected yet. Identity provider integration will be enabled in a subsequent step.',
-    });
   }
 
   async function handleSignOut() {
@@ -133,7 +137,7 @@ export function RegisterPage() {
           placeholder="Alex Morgan"
           autoComplete="name"
           error={errors.fullName}
-          disabled={isSubmitting}
+          disabled={isBusy}
           required
         />
 
@@ -148,7 +152,7 @@ export function RegisterPage() {
           placeholder="alex.morgan@company.com"
           autoComplete="email"
           error={errors.email}
-          disabled={isSubmitting}
+          disabled={isBusy}
           required
         />
 
@@ -162,7 +166,7 @@ export function RegisterPage() {
           autoComplete="new-password"
           hint="Use at least 8 characters with both letters and numbers."
           error={errors.password}
-          disabled={isSubmitting}
+          disabled={isBusy}
           required
         />
 
@@ -175,16 +179,11 @@ export function RegisterPage() {
           onBlur={handleBlur}
           autoComplete="new-password"
           error={errors.confirmPassword}
-          disabled={isSubmitting}
+          disabled={isBusy}
           required
         />
 
-        <Button
-          type="submit"
-          variant="primary"
-          fullWidth
-          disabled={isSubmitting}
-        >
+        <Button type="submit" variant="primary" fullWidth disabled={isBusy}>
           {isSubmitting ? 'Creating account...' : 'Create account'}
         </Button>
       </form>
@@ -192,8 +191,9 @@ export function RegisterPage() {
       <AuthDivider />
 
       <GoogleAuthButton
-        onClick={handleGoogleContinue}
-        disabled={isSubmitting}
+        onClick={handleGoogleSignIn}
+        disabled={isBusy}
+        loading={isGoogleSubmitting}
       />
     </AuthLayout>
   );

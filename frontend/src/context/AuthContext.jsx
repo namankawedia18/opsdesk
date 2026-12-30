@@ -2,6 +2,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   loginWithEmail,
+  loginWithGoogle,
   logoutUser,
   registerWithEmail,
   requestPasswordReset,
@@ -37,6 +38,13 @@ export function AuthProvider({ children }) {
     return auth.currentUser ?? signedInUser;
   }, []);
 
+  const signInWithGoogle = useCallback(async () => {
+    const signedInUser = await loginWithGoogle();
+    setUser(auth.currentUser ?? signedInUser);
+    setProfileRevision((prev) => prev + 1);
+    return auth.currentUser ?? signedInUser;
+  }, []);
+
   const resetPassword = useCallback(async (email) => {
     await requestPasswordReset(email);
   }, []);
@@ -54,10 +62,20 @@ export function AuthProvider({ children }) {
       profileRevision,
       register,
       signIn,
+      signInWithGoogle,
       resetPassword,
       signOut,
     }),
-    [user, loading, profileRevision, register, signIn, resetPassword, signOut],
+    [
+      user,
+      loading,
+      profileRevision,
+      register,
+      signIn,
+      signInWithGoogle,
+      resetPassword,
+      signOut,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

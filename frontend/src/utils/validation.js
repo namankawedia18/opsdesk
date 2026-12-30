@@ -73,6 +73,42 @@ export function validateForgotPasswordForm(values) {
   };
 }
 
+const VALID_PRIORITIES = new Set(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
+
+export function validateIncidentTitle(value) {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return 'Incident title is required.';
+  }
+  if (trimmed.length > 255) {
+    return 'Incident title must be 255 characters or fewer.';
+  }
+  return '';
+}
+
+export function validateIncidentDescription(value) {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return 'Incident description is required.';
+  }
+  return '';
+}
+
+export function validateIncidentPriority(value) {
+  if (!VALID_PRIORITIES.has(value)) {
+    return 'Select a valid priority level.';
+  }
+  return '';
+}
+
+export function validateCreateIncidentForm(values) {
+  return {
+    title: validateIncidentTitle(values.title),
+    description: validateIncidentDescription(values.description),
+    priority: validateIncidentPriority(values.priority),
+  };
+}
+
 export function hasValidationErrors(errors) {
   return Object.values(errors).some(Boolean);
 }

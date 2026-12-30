@@ -195,6 +195,66 @@
   cursor: not-allowed;
 }
 
+.dash-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: var(--ops-blue-600);
+  border: 1px solid var(--ops-blue-600);
+  border-radius: var(--ops-radius-md);
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.22);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.dash-primary-btn:hover:not(:disabled) {
+  background-color: var(--ops-blue-700);
+  border-color: var(--ops-blue-700);
+}
+
+.dash-primary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dash-feedback-banner {
+  margin-bottom: 16px;
+}
+
+.dash-feedback-banner .auth-banner > div {
+  flex: 1;
+}
+
+.dash-feedback-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dash-banner-dismiss {
+  padding: 2px 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: var(--ops-radius-sm);
+  opacity: 0.8;
+  cursor: pointer;
+}
+
+.dash-banner-dismiss:hover {
+  opacity: 1;
+}
+
 /* Panel card */
 .dash-panel {
   background-color: var(--ops-surface);
@@ -610,5 +670,155 @@
 
   .dash-pagination-actions {
     justify-content: center;
+  }
+
+  .dash-head-actions {
+    flex-wrap: wrap;
+  }
+}
+
+/* Report Incident modal */
+.dash-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background-color: rgba(11, 21, 40, 0.56);
+}
+
+.dash-modal {
+  width: 100%;
+  max-width: 540px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  background-color: var(--ops-surface);
+  border: 1px solid var(--ops-slate-200);
+  border-radius: var(--ops-radius-lg);
+  box-shadow:
+    0 20px 35px -10px rgba(15, 23, 42, 0.24),
+    0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.dash-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid var(--ops-slate-100);
+}
+
+.dash-modal-title {
+  margin: 0 0 4px;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ops-slate-900);
+}
+
+.dash-modal-subtitle {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ops-slate-500);
+}
+
+.dash-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--ops-radius-sm);
+  background: transparent;
+  color: var(--ops-slate-500);
+  cursor: pointer;
+}
+
+.dash-modal-close:hover:not(:disabled) {
+  color: var(--ops-slate-800);
+  background-color: var(--ops-slate-100);
+}
+
+.dash-modal-close:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dash-modal-body {
+  padding: 20px 24px 24px;
+}
+
+.dash-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dash-textarea {
+  width: 100%;
+  min-height: 112px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--ops-slate-900);
+  background-color: var(--ops-surface);
+  border: 1px solid var(--ops-slate-300);
+  border-radius: var(--ops-radius-md);
+  box-shadow: var(--ops-shadow-sm);
+  resize: vertical;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.dash-textarea::placeholder {
+  color: var(--ops-slate-400);
+}
+
+.dash-textarea:hover:not(:disabled) {
+  border-color: var(--ops-slate-400);
+}
+
+.dash-textarea:focus {
+  outline: none;
+  border-color: var(--ops-blue-600);
+  box-shadow: var(--ops-shadow-focus);
+}
+
+.dash-textarea.is-invalid {
+  border-color: var(--ops-error-600);
+}
+
+.dash-textarea.is-invalid:focus {
+  border-color: var(--ops-error-600);
+  box-shadow: var(--ops-shadow-error);
+}
+
+.dash-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+@media (max-width: 480px) {
+  .dash-modal-header {
+    padding: 18px 18px 14px;
+  }
+
+  .dash-modal-body {
+    padding: 16px 18px 20px;
+  }
+
+  .dash-modal-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
   }
 }

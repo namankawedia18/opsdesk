@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { IncidentList } from '../../components/dashboard/IncidentList.jsx';
+import { ReportIncidentModal } from '../../components/dashboard/ReportIncidentModal.jsx';
 import { AlertBanner } from '../../components/ui/AlertBanner.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import {
   InboxIcon,
   LogOutIcon,
   OpsDeskLogo,
+  PlusIcon,
   RefreshIcon,
   SearchIcon,
 } from '../../components/ui/Icons.jsx';
@@ -45,6 +47,8 @@ export function DashboardPage() {
   const [page, setPage] = useState(1);
 
   const [signingOut, setSigningOut] = useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [successNotice, setSuccessNotice] = useState('');
 
   // Debounce search input to avoid excessive backend queries while typing.
   useEffect(() => {
@@ -182,12 +186,33 @@ export function DashboardPage() {
   const totalPages = Math.max(1, incidentsData.total_pages);
 
   function handleRetry() {
+    setSuccessNotice('');
     if (profileError || !backendUser) {
       setProfileError('');
       setProfileRetryTick((prev) => prev + 1);
     } else {
       setRefreshTick((prev) => prev + 1);
     }
+  }
+
+  const handleCloseReportModal = useCallback(() => {
+    setIsReportModalOpen(false);
+  }, []);
+
+  function handleIncidentCreated(createdIncident) {
+    setIsReportModalOpen(false);
+    setSuccessNotice(
+      createdIncident?.id
+        ? `Incident #${createdIncident.id} ("${createdIncident.title}") was reported successfully.`
+        : 'Incident was reported successfully.',
+    );
+    setSearchInput('');
+    setDebouncedSearch('');
+    setStatusFilter('');
+    setPriorityFilter('');
+    setSortOrder('desc');
+    setPage(1);
+    setRefreshTick((prev) => prev + 1);
   }
 
   function handleClearFilters() {
@@ -272,8 +297,40 @@ export function DashboardPage() {
               <RefreshIcon size={15} />
               <span>Refresh</span>
             </button>
+
+            {user ? (
+              <button
+                type="button"
+                className="dash-primary-btn"
+                onClick={() => {
+                  setSuccessNotice('');
+                  setIsReportModalOpen(true);
+                }}
+                disabled={!backendUser || profileLoading || Boolean(profileError)}
+              >
+                <PlusIcon size={15} />
+                <span>Report Incident</span>
+              </button>
+            ) : null}
           </div>
         </div>
+
+        {successNotice ? (
+          <div className="dash-feedback-banner">
+            <AlertBanner variant="success">
+              <div className="dash-feedback-inner">
+                <span>{successNotice}</span>
+                <button
+                  type="button"
+                  className="dash-banner-dismiss"
+                  onClick={() => setSuccessNotice('')}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </AlertBanner>
+          </div>
+        ) : null}
 
         <section className="dash-panel" aria-label="Incident list">
           <div className="dash-toolbar">
@@ -422,6 +479,12 @@ export function DashboardPage() {
           )}
         </section>
       </main>
+
+      <ReportIncidentModal
+        isOpen={isReportModalOpen}
+        onClose={handleCloseReportModal}
+        onCreated={handleIncidentCreated}
+      />
     </div>
   );
 }

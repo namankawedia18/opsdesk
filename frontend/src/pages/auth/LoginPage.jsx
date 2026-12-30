@@ -1,6 +1,4 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AuthenticatedSession } from '../../components/auth/AuthenticatedSession.jsx';
+import { Link, Navigate } from 'react-router-dom';
 import { GoogleAuthButton } from '../../components/auth/GoogleAuthButton.jsx';
 import { AlertBanner } from '../../components/ui/AlertBanner.jsx';
 import { AuthDivider } from '../../components/ui/AuthDivider.jsx';
@@ -16,9 +14,8 @@ import { getFirebaseAuthErrorMessage } from '../../services/authService.js';
 import { validateLoginForm } from '../../utils/validation.js';
 
 export function LoginPage() {
-  const { user, loading, sessionError, clearSessionError, signIn, signOut } =
+  const { user, loading, sessionError, clearSessionError, signIn } =
     useAuth();
-  const [sessionSuccessMessage, setSessionSuccessMessage] = useState('');
 
   const {
     values,
@@ -45,7 +42,6 @@ export function LoginPage() {
     clearBanner,
     setBanner,
     onSuccess: () => {
-      setSessionSuccessMessage('Signed in with Google successfully.');
       resetForm();
     },
   });
@@ -69,7 +65,6 @@ export function LoginPage() {
         password: values.password,
         rememberMe: values.rememberMe,
       });
-      setSessionSuccessMessage('Signed in successfully.');
       resetForm();
     } catch (error) {
       setBanner({
@@ -79,12 +74,6 @@ export function LoginPage() {
     } finally {
       setIsSubmitting(false);
     }
-  }
-
-  async function handleSignOut() {
-    await signOut();
-    setSessionSuccessMessage('');
-    clearBanner();
   }
 
   if (loading) {
@@ -99,20 +88,7 @@ export function LoginPage() {
   }
 
   if (user) {
-    return (
-      <AuthLayout
-        title="Active session"
-        subtitle="Your OpsDesk account is authenticated."
-      >
-        <AuthenticatedSession
-          user={user}
-          successMessage={
-            sessionSuccessMessage || 'You are currently signed in to OpsDesk.'
-          }
-          onSignOut={handleSignOut}
-        />
-      </AuthLayout>
-    );
+    return <Navigate to="/dashboard" replace />;
   }
 
   const activeBanner = banner.message

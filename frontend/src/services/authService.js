@@ -98,6 +98,7 @@ export async function registerWithEmail({ fullName, email, password }) {
 
   if (normalizedName) {
     await updateProfile(credential.user, { displayName: normalizedName });
+    await credential.user.getIdToken(true);
   }
 
   return credential.user;

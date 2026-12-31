@@ -6,11 +6,12 @@ import { RegisterPage } from './pages/auth/RegisterPage.jsx';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage.jsx';
 import { DashboardPage } from './pages/dashboard/DashboardPage.jsx';
 import { IncidentDetailsPage } from './pages/dashboard/IncidentDetailsPage.jsx';
+import { LandingPage } from './pages/landing/LandingPage.jsx';
 
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<LandingPage />} />
       <Route
         path="/dashboard"
         element={

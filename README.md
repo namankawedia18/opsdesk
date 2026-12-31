@@ -49,6 +49,8 @@ OpsDesk centralizes internal IT support behind a FastAPI REST API where every ac
 
 ## Screenshots
 
+![OpsDesk Landing Page](docs/screenshots/landing-page.png)
+
 ![OpsDesk Login Page](docs/screenshots/login.png)
 
 ![OpsDesk Dashboard](docs/screenshots/dashboard.png)
